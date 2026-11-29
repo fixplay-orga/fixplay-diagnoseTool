@@ -27,6 +27,7 @@ import type {
   XboxConsole,
 } from '../api/types';
 import type { HidDeviceInfo, HidPollResult, HidDiagnostics } from '../controllers/tauri-hid-device';
+import { consoleCodeToModel, consoleModelToCode } from '../stores/xbox';
 
 const warn = (cmd: string) =>
   console.warn(`[mock] invoke('${cmd}') has no fake handler — returning undefined`);
@@ -619,7 +620,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknow
     return <XboxPollResult>{
       connected: s.xbox.connected,
       info: s.xbox.info ? { ...s.xbox.info } : null,
-      console: settingsStore.xbox_console_model,
+      console: consoleModelToCode(settingsStore.xbox_console_model),
       entries,
       dropped: 0,
     };
@@ -629,7 +630,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknow
     if (!XBOX_CONSOLES.includes(model as XboxConsole)) {
       throw `Unbekanntes Konsolenmodell: ${model}`;
     }
-    settingsStore.xbox_console_model = model as XboxConsole;
+    settingsStore.xbox_console_model = consoleCodeToModel(model as XboxConsole);
   },
   xbox_send_firmware_option: (args) => {
     const option = String(args?.option ?? '');

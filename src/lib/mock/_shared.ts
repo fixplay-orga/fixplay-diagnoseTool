@@ -44,5 +44,5 @@ export const settingsStore: AppSettings = {
   baud_rate: 115200,
   auto_reconnect: false,
   tablet_mode: false,
-  xbox_console_model: 'XOP',
+  xbox_console_model: 'xbox_one_phat',
 };

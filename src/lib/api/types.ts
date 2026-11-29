@@ -98,6 +98,14 @@ export interface UartPollResult {
 /** Console model used to resolve codes against the Xbox POST database. */
 export type XboxConsole = 'XOP' | 'XOS' | 'XOX' | 'XSS' | 'XSX';
 
+/**
+ * Console model in the persisted settings / `settings_get` wire shape.
+ * The Rust `Console` enum is `#[serde(rename_all = "snake_case")]`, so it
+ * serialises as the variant name — not the database code above.
+ */
+export type XboxConsoleModel =
+  'xbox_one_phat' | 'xbox_one_s' | 'xbox_one_x' | 'xbox_series_s' | 'xbox_series_x';
+
 /** A serial port offered for PicoDurangoPOST connection. */
 export interface XboxPortInfo {
   name: string;
@@ -249,7 +257,7 @@ export interface AppSettings {
   auto_reconnect: boolean;
   tablet_mode: boolean;
   /** Console model used to resolve Xbox POST codes against the error DB. */
-  xbox_console_model: XboxConsole;
+  xbox_console_model: XboxConsoleModel;
 }
 
 /** How the running app was installed — decides self-update vs. package manager. */
