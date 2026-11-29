@@ -7,6 +7,8 @@
 
 #![warn(missing_docs)]
 
+/// Error-database row types, CSV/meta parsers, path guard and hash verification.
+pub mod error_db;
 /// Pure parsing of the PicoDurangoPOST serial protocol.
 pub mod protocol;
 

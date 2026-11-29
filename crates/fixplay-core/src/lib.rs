@@ -19,4 +19,4 @@ pub mod traits;
 pub mod types;
 
 /// Re-export of the unified error and the per-subsystem errors.
-pub use error::{AppError, FlashError, I2cError, UartError};
+pub use error::{AppError, FlashError, I2cError, UartError, XboxPostError};

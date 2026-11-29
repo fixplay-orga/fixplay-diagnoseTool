@@ -13,6 +13,9 @@ pub enum AppError {
     /// An I2C-bridge error.
     #[error("I2C error: {0}")]
     I2c(#[from] I2cError),
+    /// An Xbox POST (PicoDurangoPOST) error.
+    #[error("Xbox-POST-Fehler: {0}")]
+    XboxPost(#[from] XboxPostError),
     /// A generic I/O error.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -85,6 +88,31 @@ pub enum I2cError {
     DbFetch(String),
 }
 
+/// Errors from the Xbox POST path (PicoDurangoPOST over USB CDC serial and the
+/// community error database it is decoded against).
+#[derive(Debug, Error)]
+pub enum XboxPostError {
+    /// The requested serial port does not exist.
+    #[error("Serieller Port nicht gefunden: {0}")]
+    PortNotFound(String),
+    /// Wraps the originating serial/IO error so its cause is preserved in the
+    /// chain rather than collapsed to a `String`.
+    #[error("Serieller Fehler: {0}")]
+    Serial(#[source] Box<dyn std::error::Error + Send + Sync>),
+    /// No POST monitor is connected.
+    #[error("Gerät nicht verbunden")]
+    NotConnected,
+    /// The firmware is older than the minimum supported version.
+    #[error("Firmware zu alt: {0}")]
+    FirmwareTooOld(String),
+    /// A malformed firmware protocol message (bad line, unexpected reply).
+    #[error("Protokollfehler: {0}")]
+    Protocol(String),
+    /// Loading, parsing or verifying the error database failed.
+    #[error("Datenbankfehler: {0}")]
+    Db(String),
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,5 +177,32 @@ mod tests {
         let i_err = I2cError::NotConnected;
         let app_err: AppError = i_err.into();
         assert!(app_err.to_string().contains("I2C"));
+    }
+
+    #[test]
+    fn xbox_post_not_connected_message() {
+        let err = XboxPostError::NotConnected;
+        assert!(err.to_string().contains("nicht verbunden"), "{err}");
+    }
+
+    #[test]
+    fn xbox_post_messages_are_german() {
+        assert!(XboxPostError::PortNotFound("COM3".into()).to_string().contains("Port"));
+        assert!(XboxPostError::FirmwareTooOld("v0.3.0".into())
+            .to_string()
+            .contains("Firmware zu alt"));
+        assert!(XboxPostError::Protocol("bad line".into())
+            .to_string()
+            .contains("Protokollfehler"));
+        assert!(XboxPostError::Db("hash mismatch".into())
+            .to_string()
+            .contains("Datenbankfehler"));
+        assert!(XboxPostError::Serial("timeout".into()).to_string().contains("timeout"));
+    }
+
+    #[test]
+    fn app_error_from_xbox_post() {
+        let app_err = AppError::from(XboxPostError::NotConnected);
+        assert!(app_err.to_string().contains("nicht verbunden"), "{app_err}");
     }
 }
