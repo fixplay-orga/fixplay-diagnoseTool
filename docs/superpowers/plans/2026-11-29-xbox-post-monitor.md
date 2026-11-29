@@ -615,7 +615,8 @@ git commit -m "refactor: remove the non-functional I2C bridge domain (#127)"
 **Interfaces:**
 - Consumes: the command payloads from Task 6.
 - Produces:
-  - Types `XboxPortInfo`, `XboxInfo`, `XboxEntry`, `XboxPollResult`, `XboxDbInfo`, `XboxDbStatus`, `XboxSearchResult`, `XboxConsole = 'XOP'|'XOS'|'XOX'|'XSS'|'XSX'`.
+  - Types `XboxPortInfo`, `XboxInfo`, `XboxEntry`, `XboxPollResult`, `XboxDbInfo`, `XboxDbStatus`, `XboxSearchResult`, `XboxConsole = 'XOP'|'XOS'|'XOX'|'XSS'|'XSX'` (command arguments) and `XboxConsoleModel = 'xbox_one_phat'|'xbox_one_s'|'xbox_one_x'|'xbox_series_s'|'xbox_series_x'` (the snake_case `AppSettings.xbox_console_model` wire value).
+  - Mapping helpers `consoleModelToCode(model) -> XboxConsole` and `consoleCodeToModel(code) -> XboxConsoleModel` (exported from `stores/xbox.ts`), with tests for all five mappings.
   - `api/tauri.ts`: `xboxListPorts`, `xboxConnect(port)`, `xboxDisconnect()`, `xboxPoll()`, `xboxSetConsoleModel(model)`, `xboxSendFirmwareOption(option)`, `xboxUpdateDb()`, `xboxGetDbInfo()`, `xboxSearchDb(query, console?)`.
   - `stores/xbox.ts`: `xboxConnected`, `xboxReconnecting`, `xboxConnection` (from `createConnectionStore`); `xboxPorts`, `xboxInfo`, `xboxConsole`, `xboxEntries`, `xboxDropped`, `xboxDbInfo`, `xboxDbLoading`; `XBOX_ENTRY_CAP = 2000`; `pushXboxEntries(entries: XboxEntry[])` appends and keeps the last 2000; `clearXboxEntries()`.
 
@@ -644,7 +645,7 @@ Expected: FAIL — module not found.
 
 - [ ] **Step 3: Implement types, wrappers, store**
 
-Types mirror the Rust serde field names exactly (snake_case where the Rust struct is snake_case: `build_date`, `received_at_ms`, `delta_ms`, `is_pico`, `is_error`). Wrappers follow the existing `invoke<T>(cmd, args)` style. Store uses `createConnectionStore()` and a plain `writable` list with append-and-slice.
+Types mirror the Rust serde field names exactly (snake_case where the Rust struct is snake_case: `build_date`, `received_at_ms`, `delta_ms`, `is_pico`, `is_error`). Wrappers follow the existing `invoke<T>(cmd, args)` style. Store uses `createConnectionStore()`, a plain `writable` list with append-and-slice, and the two console model↔code mapping helpers. `AppSettings.xbox_console_model` and the mock default are the snake_case model form (Rust serializes `Console` with `rename_all = "snake_case"`), while the panel's `<select>` and the commands use codes.
 
 - [ ] **Step 4: Replace I2C mocks with Xbox mocks**
 
@@ -695,7 +696,7 @@ Expected: FAIL — component missing.
 - [ ] **Step 3: Implement the panel**
 
 Sections and behaviour:
-- Toolbar: port `<select>` + ↻ (`xboxListPorts`), Connect/Disconnect (`xboxConnect`/`xboxDisconnect`), console `<select>` (`xboxSetConsoleModel`, persisted value from `settings_get`), firmware chips (version, build date, mirror/rotation/timestamps/colors) from `xboxInfo`, DB chip + "DB aktualisieren" (`xboxUpdateDb`, disabled while `xboxDbLoading`).
+- Toolbar: port `<select>` + ↻ (`xboxListPorts`), Connect/Disconnect (`xboxConnect`/`xboxDisconnect`), console `<select>` (values are console codes; initial value = `consoleModelToCode(settings_get().xbox_console_model)`, changes call `xboxSetConsoleModel(code)` and persist `consoleCodeToModel(code)`), firmware chips (version, build date, mirror/rotation/timestamps/colors) from `xboxInfo`, DB chip + "DB aktualisieren" (`xboxUpdateDb`, disabled while `xboxDbLoading`).
 - Poll loop: `setInterval(250)` while connected; `xboxPoll` → append `entries`, set `xboxDropped`, `xboxInfo`, console; clear the interval on disconnect/unmount.
 - Live log: chronological, autoscroll to bottom unless paused; row `HH:mm:ss.SSS  FLAVOR: 0xCODE  [NAME]  description` with severity colors (red error, amber warning, gray info); `delta_ms` shown as `+N.N mS`; toggles Pause, Autoscroll, "Nur Fehler", flavour filter; Clear (`clearXboxEntries`).
 - Dropped banner when `xboxDropped > 0`.
