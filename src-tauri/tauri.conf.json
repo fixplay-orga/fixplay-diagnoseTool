@@ -37,7 +37,7 @@
       "binaries/flashrom",
       "binaries/flashrom.exe",
       "resources/error_codes.json",
-      "resources/xbox_error_codes.json"
+      "resources/xbox-meta"
     ]
   },
   "plugins": {

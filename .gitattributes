@@ -1,0 +1,4 @@
+# The Xbox POST database CSVs are hash-verified against meta.json at load
+# time. A CRLF checkout would change every digest and make the bundled (and
+# cached) database fail verification, so keep these files byte-exact.
+src-tauri/resources/xbox-meta/*.csv -text

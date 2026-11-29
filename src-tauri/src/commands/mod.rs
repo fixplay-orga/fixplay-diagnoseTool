@@ -4,3 +4,4 @@ pub mod hid;
 pub mod i2c;
 pub mod settings;
 pub mod uart;
+pub mod xbox;

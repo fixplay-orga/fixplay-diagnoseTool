@@ -17,5 +17,6 @@ pub mod port;
 pub mod protocol;
 
 pub use decoder::*;
+pub use error_db::*;
 pub use port::*;
 pub use protocol::*;

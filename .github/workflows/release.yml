@@ -550,7 +550,8 @@ jobs:
           mkdir -p /tmp/pkgbuild/files
           cp "target/release/fixplay-tauri"           /tmp/pkgbuild/files/
           cp "src-tauri/resources/error_codes.json"   /tmp/pkgbuild/files/
-          cp "src-tauri/resources/xbox_error_codes.json" /tmp/pkgbuild/files/
+          mkdir -p /tmp/pkgbuild/files/xbox-meta
+          cp "src-tauri/resources/xbox-meta/"*        /tmp/pkgbuild/files/xbox-meta/
           # Ship the distro flashrom binary instead of the committed placeholder
           # stub — the stub fails every flash operation at spawn. The pacman
           # `flashrom` install above is the same binary the `depends` entry
@@ -580,7 +581,8 @@ jobs:
             echo "package() {"
             echo '  install -Dm755 "${startdir}/files/fixplay-tauri"                   "${pkgdir}/usr/bin/fixplay-diagnosetool"'
             echo '  install -Dm644 "${startdir}/files/error_codes.json"                "${pkgdir}/usr/lib/fixplay-diagnosetool/resources/error_codes.json"'
-            echo '  install -Dm644 "${startdir}/files/xbox_error_codes.json"           "${pkgdir}/usr/lib/fixplay-diagnosetool/resources/xbox_error_codes.json"'
+            echo '  install -d "${pkgdir}/usr/lib/fixplay-diagnosetool/resources/xbox-meta"'
+            echo '  for f in "${startdir}/files/xbox-meta/"*; do install -Dm644 "$f" "${pkgdir}/usr/lib/fixplay-diagnosetool/resources/xbox-meta/$(basename "$f")"; done'
             echo '  install -Dm755 "${startdir}/files/flashrom"                        "${pkgdir}/usr/lib/fixplay-diagnosetool/binaries/flashrom"'
             echo '  install -Dm644 "${startdir}/files/icon_256x256.png"               "${pkgdir}/usr/share/icons/hicolor/256x256/apps/fixplay-diagnosetool.png"'
             echo '  install -Dm644 "${startdir}/files/fixplay-diagnosetool.desktop"   "${pkgdir}/usr/share/applications/fixplay-diagnosetool.desktop"'

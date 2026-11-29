@@ -963,6 +963,7 @@ dependencies = [
  "fixplay-flashrom",
  "fixplay-i2c",
  "fixplay-uart",
+ "fixplay-xbox-post",
  "fs4",
  "hidapi",
  "open",

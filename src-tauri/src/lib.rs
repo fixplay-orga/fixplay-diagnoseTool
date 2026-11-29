@@ -142,6 +142,95 @@ pub fn run() {
                 });
             }
 
+            // Xbox POST error DB (PicoDurangoPOST path) — cache → bundled
+            // snapshot → background fetch. Unlike the other DBs the fetch runs
+            // on every start, so a stale cache is refreshed even when it loaded
+            // successfully. A failed fetch keeps the loaded DB and never
+            // touches the cache (the loader installs only hash-verified files
+            // via atomic rename).
+            let xbox_meta_cache_dir = app.path().app_data_dir()?.join("xbox-meta");
+            let xbox_meta_resource  = crate::commands::xbox::xbox_meta_resource_dir(app.handle());
+
+            // Step 1: user cache.
+            let xbox_meta_from_cache = match fixplay_xbox_post::XboxPostDb::from_dir(&xbox_meta_cache_dir) {
+                Ok(db) => {
+                    let count   = db.len();
+                    let updated = db.updated().map(str::to_string);
+                    *state.xbox_db.lock().unwrap() = Some(db);
+                    tracing::info!("Xbox POST DB loaded from cache ({} codes)", count);
+                    let _ = app.handle().emit("xbox://db-status",
+                        crate::commands::xbox::XboxDbStatusPayload {
+                            loaded: true, count: Some(count), source: "cache".into(), updated,
+                        });
+                    true
+                }
+                Err(e) => { tracing::warn!("Xbox POST DB cache miss: {}", e); false }
+            };
+
+            // Step 2: bundled snapshot (only if the cache is unusable). Seed the
+            // cache with its four files so the next start survives an offline
+            // fetch.
+            if !xbox_meta_from_cache {
+                if let Some(ref resource_dir) = xbox_meta_resource {
+                    match fixplay_xbox_post::XboxPostDb::from_dir(resource_dir) {
+                        Ok(db) => {
+                            let count   = db.len();
+                            let updated = db.updated().map(str::to_string);
+                            *state.xbox_db.lock().unwrap() = Some(db);
+                            tracing::info!("Xbox POST DB loaded from bundled resource ({} codes)", count);
+                            if let Err(e) = std::fs::create_dir_all(&xbox_meta_cache_dir) {
+                                tracing::warn!("could not create Xbox POST cache dir: {}", e);
+                            }
+                            for name in ["meta.json", "postcodes.csv", "errormasks.csv", "oserrors.csv"] {
+                                if let Err(e) = std::fs::copy(
+                                    resource_dir.join(name),
+                                    xbox_meta_cache_dir.join(name),
+                                ) {
+                                    tracing::warn!("could not seed Xbox POST cache file {}: {}", name, e);
+                                }
+                            }
+                            let _ = app.handle().emit("xbox://db-status",
+                                crate::commands::xbox::XboxDbStatusPayload {
+                                    loaded: true, count: Some(count), source: "bundled".into(), updated,
+                                });
+                        }
+                        Err(e) => tracing::warn!("bundled Xbox POST DB unreadable: {}", e),
+                    }
+                }
+            }
+
+            // Step 3: always refresh from upstream in the background.
+            {
+                let xbox_post_db = std::sync::Arc::clone(&state.xbox_db);
+                let app_handle   = app.handle().clone();
+                let cache_dir    = xbox_meta_cache_dir.clone();
+                std::thread::spawn(move || {
+                    match fixplay_xbox_post::XboxPostDb::fetch_and_cache(&cache_dir) {
+                        Ok(db) => {
+                            let count   = db.len();
+                            let updated = db.updated().map(str::to_string);
+                            *xbox_post_db.lock().unwrap() = Some(db);
+                            tracing::info!("Xbox POST DB fetched in background ({} codes)", count);
+                            let _ = app_handle.emit("xbox://db-status",
+                                crate::commands::xbox::XboxDbStatusPayload {
+                                    loaded: true, count: Some(count), source: "fetched".into(), updated,
+                                });
+                        }
+                        Err(e) => {
+                            tracing::warn!("background Xbox POST DB fetch failed: {}", e);
+                            let guard   = xbox_post_db.lock().unwrap();
+                            let loaded  = guard.is_some();
+                            let count   = guard.as_ref().map(|db| db.len());
+                            let updated = guard.as_ref().and_then(|db| db.updated().map(str::to_string));
+                            let _ = app_handle.emit("xbox://db-status",
+                                crate::commands::xbox::XboxDbStatusPayload {
+                                    loaded, count, source: "failed".into(), updated,
+                                });
+                        }
+                    }
+                });
+            }
+
             // ── flashrom binary self-check ──────────────────────────────────
             // The bundled Windows `flashrom.exe` is a 0-byte placeholder that CI
             // replaces at release-build time; in dev or a broken install the
@@ -211,6 +300,15 @@ pub fn run() {
             commands::uart::uart_search_error_db,
             commands::uart::uart_poll,
             commands::uart::uart_loopback_test,
+            commands::xbox::xbox_list_ports,
+            commands::xbox::xbox_connect,
+            commands::xbox::xbox_disconnect,
+            commands::xbox::xbox_poll,
+            commands::xbox::xbox_set_console_model,
+            commands::xbox::xbox_send_firmware_option,
+            commands::xbox::xbox_update_db,
+            commands::xbox::xbox_get_db_info,
+            commands::xbox::xbox_search_db,
             commands::i2c::i2c_list_ports,
             commands::i2c::i2c_connect,
             commands::i2c::i2c_disconnect,

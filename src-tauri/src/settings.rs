@@ -1,4 +1,5 @@
 use fixplay_flashrom::flashrom_path;
+use fixplay_xbox_post::Console;
 use tauri::Manager;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
@@ -15,9 +16,14 @@ pub struct AppSettings {
     pub auto_reconnect: bool,
     #[serde(default)]
     pub tablet_mode:    bool,
+    /// Console model used to resolve Xbox POST codes against the error DB.
+    #[serde(default = "default_xbox_console")]
+    pub xbox_console_model: Console,
 }
 
 fn default_baud_rate() -> u32 { 115200 }
+
+fn default_xbox_console() -> Console { Console::XboxOnePhat }
 
 impl Default for AppSettings {
     fn default() -> Self {
@@ -28,6 +34,7 @@ impl Default for AppSettings {
             i2c_baud_rate:  default_baud_rate(),
             auto_reconnect: false,
             tablet_mode:    false,
+            xbox_console_model: default_xbox_console(),
         }
     }
 }
@@ -123,6 +130,7 @@ mod tests {
         let s = AppSettings::default();
         assert_eq!(s.baud_rate, 115200);
         assert_eq!(s.i2c_baud_rate, 115200);
+        assert_eq!(s.xbox_console_model, Console::XboxOnePhat);
         assert!(s.flashrom_path.is_none());
         assert!(s.archive_dir.is_none());
     }
@@ -136,11 +144,13 @@ mod tests {
             i2c_baud_rate:  115200,
             auto_reconnect: true,
             tablet_mode:    false,
+            xbox_console_model: Console::XboxSeriesX,
         };
         let json   = serde_json::to_string_pretty(&settings).unwrap();
         let loaded: AppSettings = serde_json::from_str(&json).unwrap();
         assert_eq!(loaded.baud_rate, 9600);
         assert_eq!(loaded.i2c_baud_rate, 115200);
+        assert_eq!(loaded.xbox_console_model, Console::XboxSeriesX);
         assert_eq!(loaded.flashrom_path,  Some("/usr/bin/flashrom".to_string()));
         assert_eq!(loaded.archive_dir,    Some("/tmp/dumps".to_string()));
         assert!(loaded.auto_reconnect);
@@ -151,6 +161,16 @@ mod tests {
         let json   = r#"{"baud_rate": 9600}"#;
         let loaded: AppSettings = serde_json::from_str(json).unwrap();
         assert!(!loaded.auto_reconnect);
+    }
+
+    #[test]
+    fn legacy_settings_default_the_xbox_console_model() {
+        // Settings written before the POST monitor existed have no
+        // `xbox_console_model`; they must still deserialise (default XOP).
+        let json   = r#"{"baud_rate": 9600}"#;
+        let loaded: AppSettings = serde_json::from_str(json).unwrap();
+        assert_eq!(loaded.baud_rate, 9600);
+        assert_eq!(loaded.xbox_console_model, Console::XboxOnePhat);
     }
 
     #[test]

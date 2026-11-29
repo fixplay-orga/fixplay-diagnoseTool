@@ -2,6 +2,7 @@ use crate::commands::hid::{HidCmd, HidReport};
 use fixplay_core::types::ErrlogEntry;
 use fixplay_i2c::{I2cBridge, XboxErrorDb};
 use fixplay_uart::{ErrorDb, UartPort};
+use fixplay_xbox_post::{Console, FirmwareInfo, PostPort, XboxPostDb};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{mpsc, Arc, Mutex};
@@ -12,6 +13,17 @@ use std::thread::JoinHandle;
 pub struct PendingEntry {
     pub entry:       ErrlogEntry,
     pub description: Option<String>,
+}
+
+/// Join handle plus stop flag for the Xbox POST reader thread.
+///
+/// Kept together so `xbox_disconnect` / `xbox_send_firmware_option` can pause
+/// and join the reader before touching the serial port.
+pub struct XboxReaderHandle {
+    /// Reader thread handle, joined after setting [`Self::stop`].
+    pub join: JoinHandle<()>,
+    /// Cooperative stop flag polled by the reader loop.
+    pub stop: Arc<AtomicBool>,
 }
 
 pub struct AppState {
@@ -50,6 +62,20 @@ pub struct AppState {
     pub i2c:                Mutex<Option<I2cBridge>>,
     /// Xbox error-code database (cache → bundled resource → background fetch).
     pub xbox_error_db:      Arc<Mutex<Option<XboxErrorDb>>>,
+    /// Open PicoDurangoPOST serial connection (REPL + post commands).
+    pub xbox_port:          Mutex<Option<PostPort>>,
+    /// Xbox POST reader thread (paused/joined before REPL commands).
+    pub xbox_reader:        Mutex<Option<XboxReaderHandle>>,
+    /// Raw POST lines (`line`, received-at millis) — drained by `xbox_poll`.
+    pub xbox_lines:         Arc<Mutex<VecDeque<(String, u64)>>>,
+    /// Lines dropped at the `xbox_lines` cap (overflow), drained by `xbox_poll`.
+    pub xbox_dropped:       Arc<AtomicU64>,
+    /// Firmware identity captured by the handshake / refreshed by options.
+    pub xbox_info:          Mutex<Option<FirmwareInfo>>,
+    /// Console model used to resolve codes (switchable at runtime).
+    pub xbox_console:       Mutex<Console>,
+    /// Xbox POST error database (cache → bundled resource → background fetch).
+    pub xbox_db:            Arc<Mutex<Option<XboxPostDb>>>,
 }
 
 /// Shared HID connection state — reader thread, command channel, counters.
@@ -123,6 +149,13 @@ impl Default for AppState {
             hid:                Arc::new(HidShared::default()),
             i2c:                Mutex::new(None),
             xbox_error_db:      Arc::new(Mutex::new(None)),
+            xbox_port:          Mutex::new(None),
+            xbox_reader:        Mutex::new(None),
+            xbox_lines:         Arc::new(Mutex::new(VecDeque::with_capacity(256))),
+            xbox_dropped:       Arc::new(AtomicU64::new(0)),
+            xbox_info:          Mutex::new(None),
+            xbox_console:       Mutex::new(Console::XboxOnePhat),
+            xbox_db:            Arc::new(Mutex::new(None)),
         }
     }
 }

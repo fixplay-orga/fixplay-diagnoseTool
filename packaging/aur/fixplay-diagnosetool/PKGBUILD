@@ -71,8 +71,13 @@ package() {
   install -Dm644 "src-tauri/resources/error_codes.json" \
     "${pkgdir}/usr/lib/fixplay-diagnosetool/resources/error_codes.json"
 
-  install -Dm644 "src-tauri/resources/xbox_error_codes.json" \
-    "${pkgdir}/usr/lib/fixplay-diagnosetool/resources/xbox_error_codes.json"
+  # Xbox POST database (meta.json + three CSVs); the app verifies each file
+  # against meta.json's SHA-256 hashes at load time.
+  install -d "${pkgdir}/usr/lib/fixplay-diagnosetool/resources/xbox-meta"
+  for f in src-tauri/resources/xbox-meta/*; do
+    install -Dm644 "$f" \
+      "${pkgdir}/usr/lib/fixplay-diagnosetool/resources/xbox-meta/$(basename "$f")"
+  done
 
   # NOTE: no bundled flashrom — the committed src-tauri/binaries/flashrom is a
   # 12-byte dev placeholder stub that would fail every flash operation at
