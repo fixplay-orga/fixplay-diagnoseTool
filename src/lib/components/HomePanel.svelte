@@ -1,13 +1,13 @@
 <script lang="ts">
   // Start screen / dashboard — entry point for the application.
   // Shows quick-access cards for each diagnostic tool section.
-  import { Cpu, Usb, Archive, Gamepad2, CircuitBoard } from 'lucide-svelte';
+  import { Cpu, Usb, Archive, Gamepad2, Monitor } from 'lucide-svelte';
   import FixplayIcon from './FixplayIcon.svelte';
   import LL from '$lib/i18n/i18n-svelte';
   import type { TranslationFunctions } from '$lib/i18n/i18n-types';
   import type { LocalizedString } from 'typesafe-i18n';
 
-  type View = 'flash' | 'uart' | 'i2c' | 'archive' | 'controller';
+  type View = 'flash' | 'uart' | 'xbox' | 'archive' | 'controller';
 
   let { onnavigate }: { onnavigate: (v: View) => void } = $props();
 
@@ -35,10 +35,10 @@
       color: 'bg-blue-500/10 border-blue-500/30 text-blue-400 hover:bg-blue-500/20',
     },
     {
-      id: 'i2c',
-      label: (ll) => ll.nav.i2c(),
-      desc: (ll) => ll.home.i2cDesc(),
-      icon: CircuitBoard,
+      id: 'xbox',
+      label: (ll) => ll.nav.xbox(),
+      desc: (ll) => ll.home.xboxDesc(),
+      icon: Monitor,
       color: 'bg-purple-500/10 border-purple-500/30 text-purple-400 hover:bg-purple-500/20',
     },
     {

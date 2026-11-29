@@ -89,9 +89,9 @@
       flashrom_path: null,
       archive_dir: null,
       baud_rate: 115200,
-      i2c_baud_rate: 115200,
       auto_reconnect: false,
       tablet_mode: false,
+      xbox_console_model: 'xbox_one_phat',
     });
     await settingsSave($appSettings).catch(console.error);
     refreshFlashrom();
@@ -253,42 +253,6 @@
         </div>
         <p class="text-xs text-gray-600">
           {$LL.settings.baudHint()}
-        </p>
-      </div>
-
-      <!-- I2C / Pico Baud Rate -->
-      <div class="flex flex-col gap-1.5">
-        <label for="settings-i2c-baud-rate" class="text-xs font-medium text-gray-400">
-          {$LL.settings.i2cBaudLabel()}
-        </label>
-        <div class="relative">
-          <select
-            id="settings-i2c-baud-rate"
-            value={$appSettings.i2c_baud_rate}
-            onchange={async (e) => {
-              appSettings.update((s) => ({
-                ...s,
-                i2c_baud_rate: Number((e.target as HTMLSelectElement).value),
-              }));
-              await save();
-            }}
-            title={$LL.settings.i2cBaudTitle()}
-            class="appearance-none w-full bg-gray-800 text-gray-100 text-xs rounded px-2 py-1.5 pr-6
-                   border border-gray-700 focus:outline-none focus:border-gray-500"
-          >
-            {#each BAUD_RATES as rate (rate)}
-              <option value={rate}
-                >{rate}{rate === 115200 ? $LL.settings.baudStandardPico() : ''}</option
-              >
-            {/each}
-          </select>
-          <span
-            class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 text-xs"
-            >▾</span
-          >
-        </div>
-        <p class="text-xs text-gray-600">
-          {$LL.settings.i2cBaudHint()}
         </p>
       </div>
 

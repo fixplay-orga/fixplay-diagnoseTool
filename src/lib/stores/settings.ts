@@ -5,7 +5,8 @@ export const appSettings = writable<AppSettings>({
   flashrom_path: null,
   archive_dir: null,
   baud_rate: 115200,
-  i2c_baud_rate: 115200,
   auto_reconnect: false,
   tablet_mode: false,
+  // Persisted console model for the Xbox POST decoder (snake_case wire shape).
+  xbox_console_model: 'xbox_one_phat',
 });

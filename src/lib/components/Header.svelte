@@ -28,7 +28,7 @@
   }
   import { checkUpdates, updateAvailable, updateBusy } from '$lib/stores/updater';
 
-  type View = 'home' | 'flash' | 'uart' | 'i2c' | 'archive' | 'controller';
+  type View = 'home' | 'flash' | 'uart' | 'xbox' | 'archive' | 'controller';
 
   let {
     view,
@@ -44,7 +44,7 @@
     home: (ll) => ll.header.home(),
     flash: (ll) => ll.header.flash(),
     uart: (ll) => ll.header.uart(),
-    i2c: (ll) => ll.header.i2c(),
+    xbox: (ll) => ll.header.xbox(),
     archive: (ll) => ll.header.archive(),
     controller: (ll) => ll.header.controller(),
   };

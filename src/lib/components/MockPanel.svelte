@@ -9,7 +9,6 @@
     MockFlashState,
     MockUartState,
     MockHidState,
-    MockI2cState,
     MockControllerInput,
     HidErrorInjectable,
   } from '$lib/mock/state';
@@ -29,7 +28,7 @@
   import LL from '$lib/i18n/i18n-svelte';
 
   let open = $state(false);
-  let tab = $state<'flash' | 'uart' | 'i2c' | 'controller'>('flash');
+  let tab = $state<'flash' | 'uart' | 'controller'>('flash');
   let copiedState = $state(false);
 
   // Local mirrors for multi-line textareas (bind:value) so the cursor stays put.
@@ -69,9 +68,6 @@
   }
   function setUart<K extends keyof MockUartState>(key: K, val: MockUartState[K]): void {
     mockState.update((s) => ({ ...s, uart: { ...s.uart, [key]: val } }));
-  }
-  function setI2c<K extends keyof MockI2cState>(key: K, val: MockI2cState[K]): void {
-    mockState.update((s) => ({ ...s, i2c: { ...s.i2c, [key]: val } }));
   }
   function copyState() {
     copyToClipboard(JSON.stringify($mockState, null, 2), (ok) => {
@@ -593,7 +589,7 @@
 
     <!-- Tabs -->
     <div class="flex border-b border-gray-700 shrink-0">
-      {#each [{ id: 'flash', label: $LL.mock.flashTab() }, { id: 'uart', label: $LL.mock.uartTab() }, { id: 'i2c', label: $LL.mock.i2cTab() }, { id: 'controller', label: $LL.mock.controllerTab() }] as const as t (t.id)}
+      {#each [{ id: 'flash', label: $LL.mock.flashTab() }, { id: 'uart', label: $LL.mock.uartTab() }, { id: 'controller', label: $LL.mock.controllerTab() }] as const as t (t.id)}
         <button
           onclick={() => (tab = t.id)}
           class="flex-1 px-3 py-2.5 text-xs font-medium transition-colors
@@ -1026,81 +1022,6 @@
               />
             </div>
           {/each}
-        </section>
-
-        <!-- ===================== I2C / Pico ===================== -->
-      {:else if tab === 'i2c'}
-        <section class="flex flex-col gap-3">
-          <h3 class="text-xs font-semibold text-gray-300 uppercase tracking-wide">
-            {$LL.mock.sectionI2c()}
-          </h3>
-          <label class="flex items-center gap-2 cursor-pointer select-none"
-            ><input
-              type="checkbox"
-              checked={$mockState.i2c.connected}
-              onchange={(e) => setI2c('connected', (e.target as HTMLInputElement).checked)}
-              class="accent-amber-500 w-4 h-4"
-            /><span class="text-xs text-gray-300">{$LL.mock.connectedI2c()}</span></label
-          >
-
-          <div class="flex flex-col gap-1">
-            <span class={lblCls}>{$LL.mock.xboxDbLabel()}</span>
-            <input
-              type="number"
-              value={$mockState.i2c.db_count ?? 0}
-              oninput={(e) => setI2c('db_count', num((e.target as HTMLInputElement).value) || null)}
-              class={inputCls}
-            />
-          </div>
-
-          <div class="flex flex-col gap-1">
-            <span class={lblCls}>{$LL.mock.scanLabel()}</span>
-            <input
-              value={$mockState.i2c.scan_results.map((a) => '0x' + a.toString(16)).join(', ')}
-              oninput={(e) =>
-                setI2c(
-                  'scan_results',
-                  (e.target as HTMLInputElement).value
-                    .split(',')
-                    .map((t) => t.trim())
-                    .filter(Boolean)
-                    .map((t) => parseInt(t, t.startsWith('0x') ? 16 : 10))
-                    .filter((n) => !isNaN(n))
-                )}
-              class={inputCls}
-            />
-          </div>
-
-          <div class="flex flex-col gap-1">
-            <span class={lblCls}>{$LL.mock.errlogLabel()}</span>
-            <textarea
-              rows="3"
-              value={JSON.stringify($mockState.i2c.errlog)}
-              oninput={(e) => {
-                try {
-                  setI2c('errlog', JSON.parse((e.target as HTMLTextAreaElement).value));
-                } catch {
-                  /* ignored */
-                }
-              }}
-              class={inputCls + ' font-mono'}></textarea>
-          </div>
-
-          <div class="flex flex-col gap-1">
-            <span class={lblCls}>{$LL.mock.infoLabel()}</span>
-            <textarea
-              rows="3"
-              value={$mockState.i2c.info ? JSON.stringify($mockState.i2c.info) : ''}
-              oninput={(e) => {
-                try {
-                  const v = (e.target as HTMLTextAreaElement).value;
-                  setI2c('info', v ? JSON.parse(v) : null);
-                } catch {
-                  /* ignored */
-                }
-              }}
-              class={inputCls + ' font-mono'}></textarea>
-          </div>
         </section>
 
         <!-- ===================== CONTROLLER ===================== -->

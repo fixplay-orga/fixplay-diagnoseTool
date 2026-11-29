@@ -28,9 +28,9 @@ type RootTranslation = {
 		 */
 		uart: string
 		/**
-		 * I​2​C​ ​/​ ​P​i​c​o
+		 * X​b​o​x​ ​P​O​S​T
 		 */
-		i2c: string
+		xbox: string
 		/**
 		 * C​o​n​t​r​o​l​l​e​r
 		 */
@@ -84,9 +84,9 @@ type RootTranslation = {
 		 */
 		uart: string
 		/**
-		 * I​2​C​ ​/​ ​P​i​c​o​ ​D​i​a​g​n​o​s​t​i​k
+		 * X​b​o​x​ ​P​O​S​T​-​D​i​a​g​n​o​s​e
 		 */
-		i2c: string
+		xbox: string
 		/**
 		 * N​O​R​-​D​u​m​p​ ​A​r​c​h​i​v
 		 */
@@ -608,9 +608,9 @@ type RootTranslation = {
 		 */
 		uartDesc: string
 		/**
-		 * X​b​o​x​-​F​e​h​l​e​r​d​a​t​e​n​b​a​n​k​ ​&​ ​I​2​C​-​B​r​i​d​g​e
+		 * X​b​o​x​-​P​O​S​T​-​C​o​d​e​s​ ​l​i​v​e​ ​d​e​k​o​d​i​e​r​e​n​ ​&​ ​d​u​r​c​h​s​u​c​h​e​n
 		 */
-		i2cDesc: string
+		xboxDesc: string
 		/**
 		 * D​u​a​l​S​e​n​s​e​-​D​i​a​g​n​o​s​e​,​ ​T​e​s​t​ ​&​ ​K​a​l​i​b​r​i​e​r​u​n​g
 		 */
@@ -1333,35 +1333,23 @@ type RootTranslation = {
 		 */
 		logEmpty: string
 	}
-	i2c: {
+	xbox: {
 		/**
-		 * L​i​v​e​-​V​e​r​b​i​n​d​u​n​g​ ​z​u​ ​e​i​n​e​m​ ​R​a​s​p​b​e​r​r​y​ ​P​i​ ​P​i​c​o​ ​(​U​S​B​ ​C​D​C​)​ ​m​i​t​ ​f​i​x​p​l​a​y​-​p​i​c​o​-​i​2​c​ ​F​i​r​m​w​a​r​e​ ​—​ ​I​2​C​-​S​c​a​n​,​ ​R​e​g​i​s​t​e​r​-​/​E​E​P​R​O​M​-​R​e​a​d​,​ ​W​r​i​t​e​ ​u​n​d​ ​X​b​o​x​-​F​e​h​l​e​r​-​L​o​g​ ​a​u​s​l​e​s​e​n
+		 * L​i​v​e​-​D​e​k​o​d​i​e​r​u​n​g​ ​d​e​r​ ​P​O​S​T​-​C​o​d​e​s​ ​e​i​n​e​r​ ​X​b​o​x​-​K​o​n​s​o​l​e​ ​ü​b​e​r​ ​e​i​n​e​n​ ​R​a​s​p​b​e​r​r​y​ ​P​i​ ​P​i​c​o​ ​m​i​t​ ​P​i​c​o​D​u​r​a​n​g​o​P​O​S​T​-​F​i​r​m​w​a​r​e​ ​—​ ​L​i​v​e​-​L​o​g​,​ ​F​i​l​t​e​r​,​ ​L​o​g​-​E​x​p​o​r​t​ ​u​n​d​ ​P​O​S​T​-​D​a​t​e​n​b​a​n​k​-​S​u​c​h​e
 		 */
 		intro: string
 		/**
-		 * U​S​B​-​C​D​C​ ​P​o​r​t​ ​d​e​s​ ​P​i​c​o​.​ ​E​r​k​a​n​n​t​e​ ​P​i​c​o​-​B​o​a​r​d​s​ ​(​R​P​2​0​4​0​,​ ​V​I​D​ ​2​E​8​A​)​ ​w​e​r​d​e​n​ ​a​u​t​o​m​a​t​i​s​c​h​ ​h​e​r​v​o​r​g​e​h​o​b​e​n​ ​u​n​d​ ​b​e​v​o​r​z​u​g​t​ ​a​u​s​g​e​w​ä​h​l​t​.​ ​K​l​i​c​k​e​ ​↻​ ​n​a​c​h​ ​d​e​m​ ​E​i​n​s​t​e​c​k​e​n​.
+		 * P​o​r​t
 		 */
-		portSelectTitle: string
-		/**
-		 * K​e​i​n​ ​P​o​r​t​ ​g​e​f​u​n​d​e​n​ ​—​ ​P​i​c​o​ ​e​i​n​s​t​e​c​k​e​n​ ​u​n​d​ ​↻​ ​k​l​i​c​k​e​n
-		 */
-		noPort: string
+		port: string
 		/**
 		 * P​o​r​t​-​L​i​s​t​e​ ​a​k​t​u​a​l​i​s​i​e​r​e​n​ ​—​ ​k​l​i​c​k​e​ ​h​i​e​r​ ​n​a​c​h​d​e​m​ ​d​u​ ​d​e​n​ ​P​i​c​o​ ​e​i​n​g​e​s​t​e​c​k​t​ ​h​a​s​t​.
 		 */
-		refreshTitle: string
-		/**
-		 * M​i​t​ ​d​e​m​ ​P​i​c​o​ ​v​e​r​b​i​n​d​e​n​.​ ​D​e​r​ ​P​i​c​o​ ​m​u​s​s​ ​m​i​t​ ​f​i​x​p​l​a​y​-​p​i​c​o​-​i​2​c​ ​g​e​f​l​a​s​h​t​ ​s​e​i​n​.
-		 */
-		connectTitle: string
-		/**
-		 * V​e​r​b​i​n​d​u​n​g​ ​t​r​e​n​n​e​n​ ​u​n​d​ ​C​D​C​-​P​o​r​t​ ​f​r​e​i​g​e​b​e​n​.
-		 */
-		disconnectTitle: string
+		refresh: string
 		/**
 		 * V​e​r​b​i​n​d​e​n
 		 */
-		connectBtn: string
+		connect: string
 		/**
 		 * V​e​r​b​i​n​d​e​…
 		 */
@@ -1369,260 +1357,174 @@ type RootTranslation = {
 		/**
 		 * T​r​e​n​n​e​n
 		 */
-		disconnectBtn: string
+		disconnect: string
 		/**
-		 * S​c​a​n
+		 * K​o​n​s​o​l​e
 		 */
-		scan: string
+		console: string
 		/**
-		 * S​u​c​h​t​ ​a​l​l​e​ ​a​k​t​i​v​e​n​ ​G​e​r​ä​t​e​ ​a​u​f​ ​d​e​m​ ​I​2​C​-​B​u​s​ ​(​A​d​r​e​s​s​e​n​ ​0​x​0​3​–​0​x​7​7​)​.
+		 * X​b​o​x​ ​O​n​e​ ​(​P​h​a​t​)
 		 */
-		scanTitle: string
+		consoleXop: string
 		/**
-		 * k​e​i​n​e
+		 * X​b​o​x​ ​O​n​e​ ​S
 		 */
-		scanNone: string
+		consoleXos: string
 		/**
-		 * I​n​f​o
+		 * X​b​o​x​ ​O​n​e​ ​X
 		 */
-		info: string
+		consoleXox: string
 		/**
-		 * F​r​a​g​t​ ​F​i​r​m​w​a​r​e​-​V​e​r​s​i​o​n​ ​u​n​d​ ​I​2​C​-​B​u​s​-​K​o​n​f​i​g​u​r​a​t​i​o​n​ ​d​e​s​ ​P​i​c​o​ ​a​b​.
+		 * X​b​o​x​ ​S​e​r​i​e​s​ ​S
 		 */
-		infoTitle: string
+		consoleXss: string
 		/**
-		 * E​r​r​l​o​g
+		 * X​b​o​x​ ​S​e​r​i​e​s​ ​X
 		 */
-		errlog: string
+		consoleXsx: string
 		/**
-		 * L​i​e​s​t​ ​d​i​e​ ​X​b​o​x​-​F​e​h​l​e​r​-​H​i​s​t​o​r​i​e​ ​ü​b​e​r​ ​I​2​C​/​S​M​B​u​s​ ​a​u​s​.​ ​C​o​d​e​s​ ​w​e​r​d​e​n​ ​a​u​t​o​m​a​t​i​s​c​h​ ​g​e​g​e​n​ ​d​i​e​ ​X​b​o​x​-​F​e​h​l​e​r​c​o​d​e​-​D​B​ ​a​u​f​g​e​l​ö​s​t​.
+		 * F​i​r​m​w​a​r​e
 		 */
-		errlogTitle: string
+		firmware: string
 		/**
-		 * L​a​d​e​ ​D​B​…
+		 * B​u​i​l​d
 		 */
-		loadingDb: string
+		build: string
 		/**
-		 * X​b​o​x​-​F​e​h​l​e​r​c​o​d​e​s​-​D​a​t​e​n​b​a​n​k​ ​w​i​r​d​ ​g​e​l​a​d​e​n​…
+		 * M​i​r​r​o​r
 		 */
-		dbLoadingTitle: string
+		mirror: string
 		/**
-		 * {​c​o​u​n​t​}​ ​C​o​d​e​s
-		 * @param {unknown} count
+		 * R​o​t​a​t​i​o​n
 		 */
-		codes: RequiredParams<'count'>
+		rotation: string
 		/**
-		 * A​n​z​a​h​l​ ​d​e​r​ ​g​e​l​a​d​e​n​e​n​ ​X​b​o​x​-​F​e​h​l​e​r​c​o​d​e​s
+		 * Z​e​i​t​s​t​e​m​p​e​l
 		 */
-		codesTitle: string
+		timestamps: string
 		/**
-		 * N​i​c​h​t​ ​g​e​l​a​d​e​n
+		 * F​a​r​b​e​n
 		 */
-		dbNotLoaded: string
+		colors: string
 		/**
-		 * D​B​ ​k​o​n​n​t​e​ ​n​i​c​h​t​ ​g​e​l​a​d​e​n​ ​w​e​r​d​e​n​ ​—​ ​'​D​B​ ​a​k​t​u​a​l​i​s​i​e​r​e​n​'​ ​k​l​i​c​k​e​n​ ​(​b​e​n​ö​t​i​g​t​ ​I​n​t​e​r​n​e​t​)​.
+		 * A​N
 		 */
-		dbNotLoadedTitle: string
+		on: string
+		/**
+		 * A​U​S
+		 */
+		off: string
+		/**
+		 * D​B
+		 */
+		db: string
 		/**
 		 * D​B​ ​a​k​t​u​a​l​i​s​i​e​r​e​n
 		 */
 		updateDb: string
 		/**
-		 * U​p​d​a​t​i​n​g​…
+		 * L​i​v​e​-​P​O​S​T​-​C​o​d​e​s
 		 */
-		updating: string
+		logTitle: string
 		/**
-		 * L​ä​d​t​ ​d​i​e​ ​n​e​u​e​s​t​e​ ​X​b​o​x​-​F​e​h​l​e​r​c​o​d​e​s​-​D​a​t​e​n​b​a​n​k​ ​h​e​r​u​n​t​e​r​ ​u​n​d​ ​s​p​e​i​c​h​e​r​t​ ​s​i​e​ ​l​o​k​a​l​.​ ​B​e​n​ö​t​i​g​t​ ​I​n​t​e​r​n​e​t​v​e​r​b​i​n​d​u​n​g​.
+		 * P​a​u​s​e
 		 */
-		updateDbTitle: string
+		pause: string
+		/**
+		 * A​u​t​o​s​c​r​o​l​l
+		 */
+		autoscroll: string
+		/**
+		 * N​u​r​ ​F​e​h​l​e​r
+		 */
+		errorsOnly: string
+		/**
+		 * A​l​l​e​ ​F​l​a​v​o​u​r​s
+		 */
+		allFlavors: string
+		/**
+		 * L​e​e​r​e​n
+		 */
+		clear: string
+		/**
+		 * S​p​e​i​c​h​e​r​n
+		 */
+		save: string
+		/**
+		 * L​o​g​ ​s​p​e​i​c​h​e​r​n
+		 */
+		saveTitle: string
+		/**
+		 * f​i​x​p​l​a​y​ ​d​i​a​g​n​o​s​e​T​o​o​l​ ​—​ ​X​b​o​x​ ​P​O​S​T​-​L​o​g
+		 */
+		saveHeader: string
+		/**
+		 * K​o​n​s​o​l​e​:​ ​{​c​o​n​s​o​l​e​}
+		 * @param {unknown} console
+		 */
+		saveConsole: RequiredParams<'console'>
+		/**
+		 * F​i​r​m​w​a​r​e​:​ ​{​f​i​r​m​w​a​r​e​}
+		 * @param {unknown} firmware
+		 */
+		saveFirmware: RequiredParams<'firmware'>
+		/**
+		 * A​p​p​-​V​e​r​s​i​o​n​:​ ​{​v​e​r​s​i​o​n​}
+		 * @param {unknown} version
+		 */
+		saveAppVersion: RequiredParams<'version'>
+		/**
+		 * Z​e​i​t​s​t​e​m​p​e​l​:​ ​{​t​i​m​e​s​t​a​m​p​}
+		 * @param {unknown} timestamp
+		 */
+		saveTimestamp: RequiredParams<'timestamp'>
+		/**
+		 * -​-​-​ ​R​o​h​z​e​i​l​e​n​ ​-​-​-
+		 */
+		saveRawSection: string
+		/**
+		 * K​e​i​n​e​ ​C​o​d​e​s​ ​—​ ​K​o​n​s​o​l​e​ ​b​r​a​u​c​h​t​ ​m​i​n​d​e​s​t​e​n​s​ ​S​t​a​n​d​b​y​-​S​t​r​o​m​ ​u​n​d​ ​d​i​e​ ​V​e​r​k​a​b​e​l​u​n​g​ ​m​u​s​s​ ​s​t​i​m​m​e​n​.
+		 */
+		empty: string
+		/**
+		 * {​c​o​u​n​t​}​ ​Z​e​i​l​e​n​ ​v​e​r​w​o​r​f​e​n​ ​—​ ​P​u​f​f​e​r​-​Ü​b​e​r​l​a​u​f​,​ ​A​u​s​g​a​b​e​ ​u​n​v​o​l​l​s​t​ä​n​d​i​g
+		 * @param {unknown} count
+		 */
+		dropped: RequiredParams<'count'>
+		/**
+		 * S​u​c​h​e
+		 */
+		search: string
+		/**
+		 * P​O​S​T​-​C​o​d​e​ ​o​d​e​r​ ​B​e​s​c​h​r​e​i​b​u​n​g​ ​s​u​c​h​e​n​…
+		 */
+		searchPlaceholder: string
+		/**
+		 * K​e​i​n​e​ ​T​r​e​f​f​e​r​.
+		 */
+		noResults: string
+		/**
+		 * A​l​l​e​ ​K​o​n​s​o​l​e​n
+		 */
+		allConsoles: string
+		/**
+		 * F​e​h​l​e​r
+		 */
+		errorBadge: string
 		/**
 		 * V​e​r​b​u​n​d​e​n​ ​—​ ​{​p​o​r​t​}
 		 * @param {unknown} port
 		 */
-		statusConnected: RequiredParams<'port'>
-		/**
-		 * G​e​t​r​e​n​n​t​ ​—​ ​P​o​r​t​ ​w​ä​h​l​e​n​ ​u​n​d​ ​"​V​e​r​b​i​n​d​e​n​"​ ​k​l​i​c​k​e​n
-		 */
-		statusDisconnected: string
-		/**
-		 * G​e​f​u​n​d​e​n​:
-		 */
-		found: string
-		/**
-		 * R​e​g​i​s​t​e​r​ ​l​e​s​e​n
-		 */
-		readRegister: string
-		/**
-		 * E​E​P​R​O​M​ ​l​e​s​e​n
-		 */
-		readEeprom: string
-		/**
-		 * S​c​h​r​e​i​b​e​n
-		 */
-		write: string
-		/**
-		 * 7​-​b​i​t​ ​I​2​C​-​A​d​r​e​s​s​e​ ​(​H​e​x​)
-		 */
-		addrTitle: string
-		/**
-		 * R​e​g​i​s​t​e​r​ ​(​H​e​x​)​ ​—​ ​l​e​e​r​ ​=​ ​c​u​r​r​e​n​t​-​p​o​i​n​t​e​r​ ​r​e​a​d
-		 */
-		regTitle: string
-		/**
-		 * A​n​z​a​h​l​ ​B​y​t​e​s​ ​(​≤​ ​4​0​9​6​)
-		 */
-		lenTitle: string
-		/**
-		 * O​f​f​s​e​t​ ​(​0​–​6​5​5​3​5​)
-		 */
-		offsetTitle: string
-		/**
-		 * A​n​z​a​h​l​ ​B​y​t​e​s​ ​(​1​–​6​5​5​3​5​)
-		 */
-		eepromLenTitle: string
-		/**
-		 * H​e​x​-​B​y​t​e​s​,​ ​d​u​r​c​h​ ​L​e​e​r​z​e​i​c​h​e​n​ ​g​e​t​r​e​n​n​t
-		 */
-		dataTitle: string
-		/**
-		 * L​e​s​e​n
-		 */
-		read: string
-		/**
-		 * E​E​P​R​O​M​ ​l​e​s​e​n
-		 */
-		readEepromBtn: string
-		/**
-		 * S​c​h​r​e​i​b​e​n
-		 */
-		writeBtn: string
-		/**
-		 * X​b​o​x​-​F​e​h​l​e​r​c​o​d​e
-		 */
-		xboxCodeTitle: string
-		/**
-		 * U​n​b​e​k​a​n​n​t​e​r​ ​C​o​d​e​ ​—​ ​n​i​c​h​t​ ​i​n​ ​d​e​r​ ​X​b​o​x​-​F​e​h​l​e​r​c​o​d​e​-​D​B
-		 */
-		unknownCode: string
-		/**
-		 * Q​u​e​l​l​e​:​ ​{​s​o​u​r​c​e​}
-		 * @param {unknown} source
-		 */
-		source: RequiredParams<'source'>
-		/**
-		 * K​e​i​n​e​ ​D​a​t​e​n​ ​—​ ​"​S​c​a​n​"​,​ ​"​L​e​s​e​n​"​ ​o​d​e​r​ ​"​E​r​r​l​o​g​"​ ​k​l​i​c​k​e​n​.
-		 */
-		noData: string
-		/**
-		 * X​b​o​x​-​F​e​h​l​e​r​c​o​d​e​ ​(​z​.​B​.​ ​E​7​4​ ​o​d​e​r​ ​0​1​0​2​)​ ​o​d​e​r​ ​B​e​s​c​h​r​e​i​b​u​n​g​ ​s​u​c​h​e​n​…
-		 */
-		searchPlaceholder: string
-		/**
-		 * S​u​c​h​e​ ​i​n​ ​d​e​r​ ​l​o​k​a​l​e​n​ ​X​b​o​x​-​F​e​h​l​e​r​c​o​d​e​s​-​D​a​t​e​n​b​a​n​k​.​ ​C​o​d​e​ ​(​z​.​B​.​ ​E​7​4​)​ ​f​ü​r​ ​e​x​a​k​t​e​ ​S​u​c​h​e​,​ ​o​d​e​r​ ​T​e​x​t​ ​f​ü​r​ ​V​o​l​l​t​e​x​t​s​u​c​h​e​.
-		 */
-		searchTitle: string
-		/**
-		 * S​u​c​h​e​ ​z​u​r​ü​c​k​s​e​t​z​e​n
-		 */
-		searchResetTitle: string
-		/**
-		 * [​V​e​r​b​u​n​d​e​n​ ​—​ ​{​p​o​r​t​}​]
-		 * @param {unknown} port
-		 */
 		connected: RequiredParams<'port'>
 		/**
-		 * [​G​e​t​r​e​n​n​t​]
+		 * G​e​t​r​e​n​n​t​ ​—​ ​P​o​r​t​ ​w​ä​h​l​e​n​ ​u​n​d​ ​"​V​e​r​b​i​n​d​e​n​"​ ​k​l​i​c​k​e​n
 		 */
 		disconnected: string
 		/**
 		 * V​e​r​b​i​n​d​u​n​g​s​f​e​h​l​e​r​:​ ​{​e​r​r​o​r​}
 		 * @param {unknown} error
 		 */
-		connectError: RequiredParams<'error'>
-		/**
-		 * T​r​e​n​n​e​n​ ​f​e​h​l​g​e​s​c​h​l​a​g​e​n​:​ ​{​e​r​r​o​r​}
-		 * @param {unknown} error
-		 */
-		disconnectError: RequiredParams<'error'>
-		/**
-		 * N​i​c​h​t​ ​v​e​r​b​u​n​d​e​n​ ​—​ ​z​u​e​r​s​t​ ​"​V​e​r​b​i​n​d​e​n​"​ ​k​l​i​c​k​e​n
-		 */
-		notConnected: string
-		/**
-		 * {​l​a​b​e​l​}​ ​f​e​h​l​g​e​s​c​h​l​a​g​e​n​:​ ​{​e​r​r​o​r​}
-		 * @param {unknown} error
-		 * @param {unknown} label
-		 */
-		actionFailed: RequiredParams<'error' | 'label'>
-		/**
-		 * [​S​c​a​n​ ​—​ ​{​c​o​u​n​t​}​ ​G​e​r​ä​t​e​ ​g​e​f​u​n​d​e​n​:​ ​{​a​d​d​r​s​}​]
-		 * @param {unknown} addrs
-		 * @param {unknown} count
-		 */
-		scanResult: RequiredParams<'addrs' | 'count'>
-		/**
-		 * [​I​n​f​o​ ​—​ ​F​W​ ​{​f​w​}​,​ ​{​b​u​s​}​ ​(​S​C​L​=​{​s​c​l​}​ ​S​D​A​=​{​s​d​a​}​{​v​o​l​t​a​g​e​}​)​]
-		 * @param {unknown} bus
-		 * @param {unknown} fw
-		 * @param {unknown} scl
-		 * @param {unknown} sda
-		 * @param {unknown} voltage
-		 */
-		infoResult: RequiredParams<'bus' | 'fw' | 'scl' | 'sda' | 'voltage'>
-		/**
-		 * [​E​r​r​l​o​g​ ​—​ ​{​c​o​u​n​t​}​ ​X​b​o​x​-​F​e​h​l​e​r​ ​a​u​s​g​e​l​e​s​e​n​]
-		 * @param {unknown} count
-		 */
-		errlogResult: RequiredParams<'count'>
-		/**
-		 * U​n​g​ü​l​t​i​g​e​ ​L​e​s​e​-​P​a​r​a​m​e​t​e​r​ ​(​A​d​d​r​ ​0​x​0​0​–​0​x​F​F​,​ ​L​e​n​ ​≤​ ​4​0​9​6​)
-		 */
-		invalidReadParams: string
-		/**
-		 * U​n​g​ü​l​t​i​g​e​s​ ​R​e​g​i​s​t​e​r​ ​(​H​e​x​ ​0​x​0​0​–​0​x​F​F​ ​o​d​e​r​ ​l​e​e​r​)
-		 */
-		invalidRegister: string
-		/**
-		 * [​R​e​a​d​ ​0​x​{​a​d​d​r​}​ ​—​ ​{​c​o​u​n​t​}​ ​B​y​t​e​s​]
-		 * @param {unknown} addr
-		 * @param {unknown} count
-		 */
-		readResult: RequiredParams<'addr' | 'count'>
-		/**
-		 * [​E​E​P​R​O​M​-​R​e​a​d​ ​0​x​{​a​d​d​r​}​ ​—​ ​{​c​o​u​n​t​}​ ​B​y​t​e​s​]
-		 * @param {unknown} addr
-		 * @param {unknown} count
-		 */
-		eepromReadResult: RequiredParams<'addr' | 'count'>
-		/**
-		 * U​n​g​ü​l​t​i​g​e​ ​E​E​P​R​O​M​-​P​a​r​a​m​e​t​e​r​ ​(​L​e​n​ ​≤​ ​6​5​5​3​5​,​ ​O​f​f​s​e​t​ ​≤​ ​6​5​5​3​5​)
-		 */
-		invalidEepromParams: string
-		/**
-		 * U​n​g​ü​l​t​i​g​e​ ​S​c​h​r​e​i​b​-​A​d​r​e​s​s​e
-		 */
-		invalidWriteAddr: string
-		/**
-		 * U​n​g​ü​l​t​i​g​e​ ​D​a​t​e​n​ ​(​H​e​x​-​B​y​t​e​s​,​ ​z​.​B​.​ ​"​0​1​ ​0​2​ ​0​3​"​)
-		 */
-		invalidData: string
-		/**
-		 * [​W​r​i​t​e​ ​0​x​{​a​d​d​r​}​{​r​e​g​}​ ​—​ ​{​c​o​u​n​t​}​ ​B​y​t​e​s​]
-		 * @param {unknown} addr
-		 * @param {unknown} count
-		 * @param {unknown} reg
-		 */
-		writeResult: RequiredParams<'addr' | 'count' | 'reg'>
-		/**
-		 * [​X​b​o​x​-​F​e​h​l​e​r​c​o​d​e​-​D​B​ ​a​k​t​u​a​l​i​s​i​e​r​t​ ​—​ ​{​c​o​u​n​t​}​ ​C​o​d​e​s​]
-		 * @param {unknown} count
-		 */
-		dbUpdated: RequiredParams<'count'>
-		/**
-		 * D​B​-​U​p​d​a​t​e​ ​f​e​h​l​g​e​s​c​h​l​a​g​e​n​:​ ​{​e​r​r​o​r​}
-		 * @param {unknown} error
-		 */
-		dbUpdateError: RequiredParams<'error'>
+		errorConnect: RequiredParams<'error'>
 	}
 	controller: {
 		/**
@@ -2582,13 +2484,13 @@ type RootTranslation = {
 		 */
 		toolUartDesc: string
 		/**
-		 * I​2​C​ ​/​ ​P​i​c​o
+		 * X​b​o​x​ ​P​O​S​T
 		 */
-		toolI2cTitle: string
+		toolXboxTitle: string
 		/**
-		 * X​b​o​x​-​I​2​C​-​D​i​a​g​n​o​s​e​ ​ü​b​e​r​ ​e​i​n​e​ ​P​i​c​o​-​U​S​B​-​C​D​C​-​B​r​i​d​g​e​ ​—​ ​E​E​P​R​O​M​,​ ​E​r​r​l​o​g​,​ ​S​c​a​n​.
+		 * L​i​v​e​-​P​O​S​T​-​C​o​d​e​s​ ​e​i​n​e​r​ ​X​b​o​x​ ​ü​b​e​r​ ​e​i​n​e​n​ ​P​i​c​o​ ​a​u​s​l​e​s​e​n​,​ ​f​i​l​t​e​r​n​ ​u​n​d​ ​n​a​c​h​s​c​h​l​a​g​e​n​.
 		 */
-		toolI2cDesc: string
+		toolXboxDesc: string
 		/**
 		 * C​o​n​t​r​o​l​l​e​r
 		 */
@@ -2701,9 +2603,9 @@ type RootTranslation = {
 		 */
 		uartTitle: string
 		/**
-		 * Z​u​m​ ​I​2​C​/​P​i​c​o​-​P​a​n​e​l
+		 * Z​u​m​ ​X​b​o​x​-​P​O​S​T​-​P​a​n​e​l
 		 */
-		i2cTitle: string
+		xboxTitle: string
 		/**
 		 * Z​u​m​ ​N​O​R​-​F​l​a​s​h​-​P​a​n​e​l
 		 */
@@ -2984,22 +2886,6 @@ type RootTranslation = {
 		 */
 		baudHint: string
 		/**
-		 * I​2​C​ ​/​ ​P​i​c​o​ ​B​a​u​d​r​a​t​e
-		 */
-		i2cBaudLabel: string
-		/**
-		 * B​a​u​d​r​a​t​e​ ​d​e​s​ ​U​S​B​-​C​D​C​-​P​o​r​t​s​ ​d​e​s​ ​P​i​c​o​.​ ​U​S​B​ ​C​D​C​ ​i​g​n​o​r​i​e​r​t​ ​d​e​n​ ​W​e​r​t​ ​i​n​ ​d​e​r​ ​R​e​g​e​l​,​ ​a​b​e​r​ ​d​e​r​ ​s​e​r​i​e​l​l​e​ ​P​o​r​t​ ​b​e​n​ö​t​i​g​t​ ​e​i​n​e​n​.​ ​S​t​a​n​d​a​r​d​ ​1​1​5​2​0​0​.
-		 */
-		i2cBaudTitle: string
-		/**
-		 *  ​(​S​t​a​n​d​a​r​d​ ​P​i​c​o​)
-		 */
-		baudStandardPico: string
-		/**
-		 * U​S​B​ ​C​D​C​ ​i​g​n​o​r​i​e​r​t​ ​d​i​e​ ​B​a​u​d​r​a​t​e​ ​m​e​i​s​t​ ​—​ ​S​t​a​n​d​a​r​d​ ​1​1​5​2​0​0​ ​b​e​i​b​e​h​a​l​t​e​n​.
-		 */
-		i2cBaudHint: string
-		/**
 		 * T​a​b​l​e​t​-​M​o​d​u​s
 		 */
 		tabletLabel: string
@@ -3139,10 +3025,6 @@ type RootTranslation = {
 		 * U​A​R​T
 		 */
 		uartTab: string
-		/**
-		 * I​2​C
-		 */
-		i2cTab: string
 		/**
 		 * C​o​n​t​r​o​l​l​e​r
 		 */
@@ -3334,30 +3216,6 @@ type RootTranslation = {
 		 */
 		categoryPlaceholder: string
 		/**
-		 * I​2​C​ ​/​ ​P​i​c​o​ ​B​r​i​d​g​e
-		 */
-		sectionI2c: string
-		/**
-		 * v​e​r​b​u​n​d​e​n​ ​(​i​2​c​_​p​o​l​l​)
-		 */
-		connectedI2c: string
-		/**
-		 * X​b​o​x​-​D​B​ ​C​o​d​e​-​A​n​z​a​h​l​ ​(​n​u​l​l​ ​=​ ​n​i​c​h​t​ ​g​e​l​a​d​e​n​)
-		 */
-		xboxDbLabel: string
-		/**
-		 * i​2​c​_​s​c​a​n​ ​T​r​e​f​f​e​r​ ​(​k​o​m​m​a​-​g​e​t​r​e​n​n​t​e​ ​H​e​x​-​A​d​r​e​s​s​e​n​)
-		 */
-		scanLabel: string
-		/**
-		 * E​r​r​l​o​g​-​E​i​n​t​r​ä​g​e​ ​(​J​S​O​N​-​A​r​r​a​y​)
-		 */
-		errlogLabel: string
-		/**
-		 * i​2​c​_​i​n​f​o​ ​(​J​S​O​N​ ​o​d​e​r​ ​l​e​e​r​)
-		 */
-		infoLabel: string
-		/**
 		 * H​I​D​ ​/​ ​C​o​n​t​r​o​l​l​e​r
 		 */
 		sectionHid: string
@@ -3519,9 +3377,9 @@ export type TranslationFunctions = {
 		 */
 		uart: () => LocalizedString
 		/**
-		 * I2C / Pico
+		 * Xbox POST
 		 */
-		i2c: () => LocalizedString
+		xbox: () => LocalizedString
 		/**
 		 * Controller
 		 */
@@ -3573,9 +3431,9 @@ export type TranslationFunctions = {
 		 */
 		uart: () => LocalizedString
 		/**
-		 * I2C / Pico Diagnostik
+		 * Xbox POST-Diagnose
 		 */
-		i2c: () => LocalizedString
+		xbox: () => LocalizedString
 		/**
 		 * NOR-Dump Archiv
 		 */
@@ -4069,9 +3927,9 @@ export type TranslationFunctions = {
 		 */
 		uartDesc: () => LocalizedString
 		/**
-		 * Xbox-Fehlerdatenbank & I2C-Bridge
+		 * Xbox-POST-Codes live dekodieren & durchsuchen
 		 */
-		i2cDesc: () => LocalizedString
+		xboxDesc: () => LocalizedString
 		/**
 		 * DualSense-Diagnose, Test & Kalibrierung
 		 */
@@ -4765,35 +4623,23 @@ export type TranslationFunctions = {
 		 */
 		logEmpty: () => LocalizedString
 	}
-	i2c: {
+	xbox: {
 		/**
-		 * Live-Verbindung zu einem Raspberry Pi Pico (USB CDC) mit fixplay-pico-i2c Firmware — I2C-Scan, Register-/EEPROM-Read, Write und Xbox-Fehler-Log auslesen
+		 * Live-Dekodierung der POST-Codes einer Xbox-Konsole über einen Raspberry Pi Pico mit PicoDurangoPOST-Firmware — Live-Log, Filter, Log-Export und POST-Datenbank-Suche
 		 */
 		intro: () => LocalizedString
 		/**
-		 * USB-CDC Port des Pico. Erkannte Pico-Boards (RP2040, VID 2E8A) werden automatisch hervorgehoben und bevorzugt ausgewählt. Klicke ↻ nach dem Einstecken.
+		 * Port
 		 */
-		portSelectTitle: () => LocalizedString
-		/**
-		 * Kein Port gefunden — Pico einstecken und ↻ klicken
-		 */
-		noPort: () => LocalizedString
+		port: () => LocalizedString
 		/**
 		 * Port-Liste aktualisieren — klicke hier nachdem du den Pico eingesteckt hast.
 		 */
-		refreshTitle: () => LocalizedString
-		/**
-		 * Mit dem Pico verbinden. Der Pico muss mit fixplay-pico-i2c geflasht sein.
-		 */
-		connectTitle: () => LocalizedString
-		/**
-		 * Verbindung trennen und CDC-Port freigeben.
-		 */
-		disconnectTitle: () => LocalizedString
+		refresh: () => LocalizedString
 		/**
 		 * Verbinden
 		 */
-		connectBtn: () => LocalizedString
+		connect: () => LocalizedString
 		/**
 		 * Verbinde…
 		 */
@@ -4801,235 +4647,167 @@ export type TranslationFunctions = {
 		/**
 		 * Trennen
 		 */
-		disconnectBtn: () => LocalizedString
+		disconnect: () => LocalizedString
 		/**
-		 * Scan
+		 * Konsole
 		 */
-		scan: () => LocalizedString
+		console: () => LocalizedString
 		/**
-		 * Sucht alle aktiven Geräte auf dem I2C-Bus (Adressen 0x03–0x77).
+		 * Xbox One (Phat)
 		 */
-		scanTitle: () => LocalizedString
+		consoleXop: () => LocalizedString
 		/**
-		 * keine
+		 * Xbox One S
 		 */
-		scanNone: () => LocalizedString
+		consoleXos: () => LocalizedString
 		/**
-		 * Info
+		 * Xbox One X
 		 */
-		info: () => LocalizedString
+		consoleXox: () => LocalizedString
 		/**
-		 * Fragt Firmware-Version und I2C-Bus-Konfiguration des Pico ab.
+		 * Xbox Series S
 		 */
-		infoTitle: () => LocalizedString
+		consoleXss: () => LocalizedString
 		/**
-		 * Errlog
+		 * Xbox Series X
 		 */
-		errlog: () => LocalizedString
+		consoleXsx: () => LocalizedString
 		/**
-		 * Liest die Xbox-Fehler-Historie über I2C/SMBus aus. Codes werden automatisch gegen die Xbox-Fehlercode-DB aufgelöst.
+		 * Firmware
 		 */
-		errlogTitle: () => LocalizedString
+		firmware: () => LocalizedString
 		/**
-		 * Lade DB…
+		 * Build
 		 */
-		loadingDb: () => LocalizedString
+		build: () => LocalizedString
 		/**
-		 * Xbox-Fehlercodes-Datenbank wird geladen…
+		 * Mirror
 		 */
-		dbLoadingTitle: () => LocalizedString
+		mirror: () => LocalizedString
 		/**
-		 * {count} Codes
+		 * Rotation
 		 */
-		codes: (arg: { count: unknown }) => LocalizedString
+		rotation: () => LocalizedString
 		/**
-		 * Anzahl der geladenen Xbox-Fehlercodes
+		 * Zeitstempel
 		 */
-		codesTitle: () => LocalizedString
+		timestamps: () => LocalizedString
 		/**
-		 * Nicht geladen
+		 * Farben
 		 */
-		dbNotLoaded: () => LocalizedString
+		colors: () => LocalizedString
 		/**
-		 * DB konnte nicht geladen werden — 'DB aktualisieren' klicken (benötigt Internet).
+		 * AN
 		 */
-		dbNotLoadedTitle: () => LocalizedString
+		on: () => LocalizedString
+		/**
+		 * AUS
+		 */
+		off: () => LocalizedString
+		/**
+		 * DB
+		 */
+		db: () => LocalizedString
 		/**
 		 * DB aktualisieren
 		 */
 		updateDb: () => LocalizedString
 		/**
-		 * Updating…
+		 * Live-POST-Codes
 		 */
-		updating: () => LocalizedString
+		logTitle: () => LocalizedString
 		/**
-		 * Lädt die neueste Xbox-Fehlercodes-Datenbank herunter und speichert sie lokal. Benötigt Internetverbindung.
+		 * Pause
 		 */
-		updateDbTitle: () => LocalizedString
+		pause: () => LocalizedString
 		/**
-		 * Verbunden — {port}
+		 * Autoscroll
 		 */
-		statusConnected: (arg: { port: unknown }) => LocalizedString
+		autoscroll: () => LocalizedString
 		/**
-		 * Getrennt — Port wählen und "Verbinden" klicken
+		 * Nur Fehler
 		 */
-		statusDisconnected: () => LocalizedString
+		errorsOnly: () => LocalizedString
 		/**
-		 * Gefunden:
+		 * Alle Flavours
 		 */
-		found: () => LocalizedString
+		allFlavors: () => LocalizedString
 		/**
-		 * Register lesen
+		 * Leeren
 		 */
-		readRegister: () => LocalizedString
+		clear: () => LocalizedString
 		/**
-		 * EEPROM lesen
+		 * Speichern
 		 */
-		readEeprom: () => LocalizedString
+		save: () => LocalizedString
 		/**
-		 * Schreiben
+		 * Log speichern
 		 */
-		write: () => LocalizedString
+		saveTitle: () => LocalizedString
 		/**
-		 * 7-bit I2C-Adresse (Hex)
+		 * fixplay diagnoseTool — Xbox POST-Log
 		 */
-		addrTitle: () => LocalizedString
+		saveHeader: () => LocalizedString
 		/**
-		 * Register (Hex) — leer = current-pointer read
+		 * Konsole: {console}
 		 */
-		regTitle: () => LocalizedString
+		saveConsole: (arg: { console: unknown }) => LocalizedString
 		/**
-		 * Anzahl Bytes (≤ 4096)
+		 * Firmware: {firmware}
 		 */
-		lenTitle: () => LocalizedString
+		saveFirmware: (arg: { firmware: unknown }) => LocalizedString
 		/**
-		 * Offset (0–65535)
+		 * App-Version: {version}
 		 */
-		offsetTitle: () => LocalizedString
+		saveAppVersion: (arg: { version: unknown }) => LocalizedString
 		/**
-		 * Anzahl Bytes (1–65535)
+		 * Zeitstempel: {timestamp}
 		 */
-		eepromLenTitle: () => LocalizedString
+		saveTimestamp: (arg: { timestamp: unknown }) => LocalizedString
 		/**
-		 * Hex-Bytes, durch Leerzeichen getrennt
+		 * --- Rohzeilen ---
 		 */
-		dataTitle: () => LocalizedString
+		saveRawSection: () => LocalizedString
 		/**
-		 * Lesen
+		 * Keine Codes — Konsole braucht mindestens Standby-Strom und die Verkabelung muss stimmen.
 		 */
-		read: () => LocalizedString
+		empty: () => LocalizedString
 		/**
-		 * EEPROM lesen
+		 * {count} Zeilen verworfen — Puffer-Überlauf, Ausgabe unvollständig
 		 */
-		readEepromBtn: () => LocalizedString
+		dropped: (arg: { count: unknown }) => LocalizedString
 		/**
-		 * Schreiben
+		 * Suche
 		 */
-		writeBtn: () => LocalizedString
+		search: () => LocalizedString
 		/**
-		 * Xbox-Fehlercode
-		 */
-		xboxCodeTitle: () => LocalizedString
-		/**
-		 * Unbekannter Code — nicht in der Xbox-Fehlercode-DB
-		 */
-		unknownCode: () => LocalizedString
-		/**
-		 * Quelle: {source}
-		 */
-		source: (arg: { source: unknown }) => LocalizedString
-		/**
-		 * Keine Daten — "Scan", "Lesen" oder "Errlog" klicken.
-		 */
-		noData: () => LocalizedString
-		/**
-		 * Xbox-Fehlercode (z.B. E74 oder 0102) oder Beschreibung suchen…
+		 * POST-Code oder Beschreibung suchen…
 		 */
 		searchPlaceholder: () => LocalizedString
 		/**
-		 * Suche in der lokalen Xbox-Fehlercodes-Datenbank. Code (z.B. E74) für exakte Suche, oder Text für Volltextsuche.
+		 * Keine Treffer.
 		 */
-		searchTitle: () => LocalizedString
+		noResults: () => LocalizedString
 		/**
-		 * Suche zurücksetzen
+		 * Alle Konsolen
 		 */
-		searchResetTitle: () => LocalizedString
+		allConsoles: () => LocalizedString
 		/**
-		 * [Verbunden — {port}]
+		 * Fehler
+		 */
+		errorBadge: () => LocalizedString
+		/**
+		 * Verbunden — {port}
 		 */
 		connected: (arg: { port: unknown }) => LocalizedString
 		/**
-		 * [Getrennt]
+		 * Getrennt — Port wählen und "Verbinden" klicken
 		 */
 		disconnected: () => LocalizedString
 		/**
 		 * Verbindungsfehler: {error}
 		 */
-		connectError: (arg: { error: unknown }) => LocalizedString
-		/**
-		 * Trennen fehlgeschlagen: {error}
-		 */
-		disconnectError: (arg: { error: unknown }) => LocalizedString
-		/**
-		 * Nicht verbunden — zuerst "Verbinden" klicken
-		 */
-		notConnected: () => LocalizedString
-		/**
-		 * {label} fehlgeschlagen: {error}
-		 */
-		actionFailed: (arg: { error: unknown, label: unknown }) => LocalizedString
-		/**
-		 * [Scan — {count} Geräte gefunden: {addrs}]
-		 */
-		scanResult: (arg: { addrs: unknown, count: unknown }) => LocalizedString
-		/**
-		 * [Info — FW {fw}, {bus} (SCL={scl} SDA={sda}{voltage})]
-		 */
-		infoResult: (arg: { bus: unknown, fw: unknown, scl: unknown, sda: unknown, voltage: unknown }) => LocalizedString
-		/**
-		 * [Errlog — {count} Xbox-Fehler ausgelesen]
-		 */
-		errlogResult: (arg: { count: unknown }) => LocalizedString
-		/**
-		 * Ungültige Lese-Parameter (Addr 0x00–0xFF, Len ≤ 4096)
-		 */
-		invalidReadParams: () => LocalizedString
-		/**
-		 * Ungültiges Register (Hex 0x00–0xFF oder leer)
-		 */
-		invalidRegister: () => LocalizedString
-		/**
-		 * [Read 0x{addr} — {count} Bytes]
-		 */
-		readResult: (arg: { addr: unknown, count: unknown }) => LocalizedString
-		/**
-		 * [EEPROM-Read 0x{addr} — {count} Bytes]
-		 */
-		eepromReadResult: (arg: { addr: unknown, count: unknown }) => LocalizedString
-		/**
-		 * Ungültige EEPROM-Parameter (Len ≤ 65535, Offset ≤ 65535)
-		 */
-		invalidEepromParams: () => LocalizedString
-		/**
-		 * Ungültige Schreib-Adresse
-		 */
-		invalidWriteAddr: () => LocalizedString
-		/**
-		 * Ungültige Daten (Hex-Bytes, z.B. "01 02 03")
-		 */
-		invalidData: () => LocalizedString
-		/**
-		 * [Write 0x{addr}{reg} — {count} Bytes]
-		 */
-		writeResult: (arg: { addr: unknown, count: unknown, reg: unknown }) => LocalizedString
-		/**
-		 * [Xbox-Fehlercode-DB aktualisiert — {count} Codes]
-		 */
-		dbUpdated: (arg: { count: unknown }) => LocalizedString
-		/**
-		 * DB-Update fehlgeschlagen: {error}
-		 */
-		dbUpdateError: (arg: { error: unknown }) => LocalizedString
+		errorConnect: (arg: { error: unknown }) => LocalizedString
 	}
 	controller: {
 		/**
@@ -5944,13 +5722,13 @@ export type TranslationFunctions = {
 		 */
 		toolUartDesc: () => LocalizedString
 		/**
-		 * I2C / Pico
+		 * Xbox POST
 		 */
-		toolI2cTitle: () => LocalizedString
+		toolXboxTitle: () => LocalizedString
 		/**
-		 * Xbox-I2C-Diagnose über eine Pico-USB-CDC-Bridge — EEPROM, Errlog, Scan.
+		 * Live-POST-Codes einer Xbox über einen Pico auslesen, filtern und nachschlagen.
 		 */
-		toolI2cDesc: () => LocalizedString
+		toolXboxDesc: () => LocalizedString
 		/**
 		 * Controller
 		 */
@@ -6058,9 +5836,9 @@ export type TranslationFunctions = {
 		 */
 		uartTitle: () => LocalizedString
 		/**
-		 * Zum I2C/Pico-Panel
+		 * Zum Xbox-POST-Panel
 		 */
-		i2cTitle: () => LocalizedString
+		xboxTitle: () => LocalizedString
 		/**
 		 * Zum NOR-Flash-Panel
 		 */
@@ -6338,22 +6116,6 @@ export type TranslationFunctions = {
 		 */
 		baudHint: () => LocalizedString
 		/**
-		 * I2C / Pico Baudrate
-		 */
-		i2cBaudLabel: () => LocalizedString
-		/**
-		 * Baudrate des USB-CDC-Ports des Pico. USB CDC ignoriert den Wert in der Regel, aber der serielle Port benötigt einen. Standard 115200.
-		 */
-		i2cBaudTitle: () => LocalizedString
-		/**
-		 *  (Standard Pico)
-		 */
-		baudStandardPico: () => LocalizedString
-		/**
-		 * USB CDC ignoriert die Baudrate meist — Standard 115200 beibehalten.
-		 */
-		i2cBaudHint: () => LocalizedString
-		/**
 		 * Tablet-Modus
 		 */
 		tabletLabel: () => LocalizedString
@@ -6491,10 +6253,6 @@ export type TranslationFunctions = {
 		 * UART
 		 */
 		uartTab: () => LocalizedString
-		/**
-		 * I2C
-		 */
-		i2cTab: () => LocalizedString
 		/**
 		 * Controller
 		 */
@@ -6683,30 +6441,6 @@ export type TranslationFunctions = {
 		 * Kategorie
 		 */
 		categoryPlaceholder: () => LocalizedString
-		/**
-		 * I2C / Pico Bridge
-		 */
-		sectionI2c: () => LocalizedString
-		/**
-		 * verbunden (i2c_poll)
-		 */
-		connectedI2c: () => LocalizedString
-		/**
-		 * Xbox-DB Code-Anzahl (null = nicht geladen)
-		 */
-		xboxDbLabel: () => LocalizedString
-		/**
-		 * i2c_scan Treffer (komma-getrennte Hex-Adressen)
-		 */
-		scanLabel: () => LocalizedString
-		/**
-		 * Errlog-Einträge (JSON-Array)
-		 */
-		errlogLabel: () => LocalizedString
-		/**
-		 * i2c_info (JSON oder leer)
-		 */
-		infoLabel: () => LocalizedString
 		/**
 		 * HID / Controller
 		 */

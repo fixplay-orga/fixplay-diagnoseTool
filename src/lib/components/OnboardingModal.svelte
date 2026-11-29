@@ -2,7 +2,7 @@
   // First-run overlay shown once per install (guarded by a localStorage flag).
   // Gives a 30-second tour of the four tools so a new user knows what's where
   // without reading the wiki. Re-openable from the About dialog via `open`.
-  import { Cpu, Usb, CircuitBoard, Gamepad2, ArrowRight } from 'lucide-svelte';
+  import { Cpu, Usb, Monitor, Gamepad2, ArrowRight } from 'lucide-svelte';
   import { trapFocus } from '$lib/utils/focusTrap';
   import { fade, scale } from 'svelte/transition';
   import { completeOnboarding } from '$lib/stores/app';
@@ -21,7 +21,7 @@
   }[] = [
     { icon: Cpu, title: 'NOR Flash', desc: (ll) => ll.onboarding.toolFlashDesc() },
     { icon: Usb, title: 'UART', desc: (ll) => ll.onboarding.toolUartDesc() },
-    { icon: CircuitBoard, title: 'I2C / Pico', desc: (ll) => ll.onboarding.toolI2cDesc() },
+    { icon: Monitor, title: 'Xbox POST', desc: (ll) => ll.onboarding.toolXboxDesc() },
     { icon: Gamepad2, title: 'Controller', desc: (ll) => ll.onboarding.toolControllerDesc() },
   ];
 

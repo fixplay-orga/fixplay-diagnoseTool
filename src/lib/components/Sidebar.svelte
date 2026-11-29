@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Cpu, Usb, Archive, Settings, Gamepad2, CircuitBoard, Home, Info } from 'lucide-svelte';
+  import { Cpu, Usb, Archive, Settings, Gamepad2, Home, Info } from 'lucide-svelte';
   import FixplayIcon from '$lib/components/FixplayIcon.svelte';
   import { flashProgrammers } from '$lib/stores/flash';
   import { appSettings } from '$lib/stores/settings';
@@ -8,7 +8,7 @@
   import type { TranslationFunctions } from '$lib/i18n/i18n-types';
   import type { LocalizedString } from 'typesafe-i18n';
 
-  type View = 'home' | 'flash' | 'uart' | 'i2c' | 'archive' | 'controller';
+  type View = 'home' | 'flash' | 'uart' | 'xbox' | 'archive' | 'controller';
 
   let {
     active,
@@ -36,7 +36,7 @@
     { id: 'home', label: (ll) => ll.nav.home(), icon: Home, key: 1 },
     { id: 'flash', label: (ll) => ll.nav.flash(), icon: Cpu, key: 2 },
     { id: 'uart', label: (ll) => ll.nav.uart(), icon: Usb, key: 3 },
-    { id: 'i2c', label: (ll) => ll.nav.i2c(), icon: CircuitBoard, key: 4 },
+    { id: 'xbox', label: (ll) => ll.nav.xbox(), icon: Usb, key: 4 },
     { id: 'controller', label: (ll) => ll.nav.controller(), icon: Gamepad2, key: 5 },
     { id: 'archive', label: (ll) => ll.nav.archive(), icon: Archive, key: 6 },
   ];

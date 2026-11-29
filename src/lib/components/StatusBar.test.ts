@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/svelte';
 import { describe, it, expect, beforeEach } from 'vitest';
 import StatusBar from './StatusBar.svelte';
 import { dbCodeCount } from '$lib/stores/uart';
-import { xboxDbCount } from '$lib/stores/i2c';
+import { xboxDbInfo } from '$lib/stores/xbox';
 import { initI18n } from '$lib/i18n/init';
 
 // StatusBar derives several badges from stores (programmer count, DB counts,
@@ -17,7 +17,7 @@ import { initI18n } from '$lib/i18n/init';
 beforeEach(() => {
   initI18n();
   dbCodeCount.set(null);
-  xboxDbCount.set(null);
+  xboxDbInfo.set(null);
   document.body.innerHTML = '';
 });
 
@@ -36,7 +36,7 @@ describe('StatusBar', () => {
   });
 
   it('reflects the Xbox error-DB count once loaded', () => {
-    xboxDbCount.set(960);
+    xboxDbInfo.set({ count: 960, updated: null, source: 'bundled' });
     render(StatusBar, { props: { onnavigate: () => {} } });
     expect(screen.getByText(/960/)).toBeInTheDocument();
   });

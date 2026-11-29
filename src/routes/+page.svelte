@@ -2,7 +2,7 @@
   import FlashPanel from '$lib/components/FlashPanel.svelte';
   import ArchiveSection from '$lib/components/ArchiveSection.svelte';
   import UartPanel from '$lib/components/UartPanel.svelte';
-  import I2cPanel from '$lib/components/I2cPanel.svelte';
+  import XboxPanel from '$lib/components/XboxPanel.svelte';
   import ControllerPanel from '$lib/components/ControllerPanel.svelte';
   import HomePanel from '$lib/components/HomePanel.svelte';
   import ErrorBoundary from '$lib/components/ErrorBoundary.svelte';
@@ -183,10 +183,10 @@
             <UartPanel />
           </div>
         </ErrorBoundary>
-      {:else if $activeView === 'i2c'}
-        <ErrorBoundary panel={$LL.nav.i2c()}>
+      {:else if $activeView === 'xbox'}
+        <ErrorBoundary panel={$LL.nav.xbox()}>
           <div class="flex h-full p-4">
-            <I2cPanel />
+            <XboxPanel />
           </div>
         </ErrorBoundary>
       {:else if $activeView === 'archive'}

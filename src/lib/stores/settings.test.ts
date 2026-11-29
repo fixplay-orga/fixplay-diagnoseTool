@@ -12,9 +12,9 @@ const FULL: AppSettings = {
   flashrom_path: '/usr/bin/flashrom',
   archive_dir: '/var/lib/fixplay/archive',
   baud_rate: 9600,
-  i2c_baud_rate: 400000,
   auto_reconnect: true,
   tablet_mode: false,
+  xbox_console_model: 'xbox_one_x',
 };
 
 describe('appSettings partial-update contract', () => {
@@ -28,7 +28,7 @@ describe('appSettings partial-update contract', () => {
     expect(s.baud_rate).toBe(115200); // changed
     expect(s.flashrom_path).toBe(FULL.flashrom_path);
     expect(s.archive_dir).toBe(FULL.archive_dir);
-    expect(s.i2c_baud_rate).toBe(FULL.i2c_baud_rate);
+    expect(s.xbox_console_model).toBe(FULL.xbox_console_model);
     expect(s.auto_reconnect).toBe(FULL.auto_reconnect);
     expect(s.tablet_mode).toBe(FULL.tablet_mode);
   });
@@ -38,7 +38,7 @@ describe('appSettings partial-update contract', () => {
     const s = get(appSettings);
     expect(s.tablet_mode).toBe(true);
     expect(s.baud_rate).toBe(FULL.baud_rate);
-    expect(s.i2c_baud_rate).toBe(FULL.i2c_baud_rate);
+    expect(s.xbox_console_model).toBe(FULL.xbox_console_model);
     expect(s.flashrom_path).toBe(FULL.flashrom_path);
   });
 
@@ -57,9 +57,9 @@ describe('appSettings partial-update contract', () => {
       'flashrom_path',
       'archive_dir',
       'baud_rate',
-      'i2c_baud_rate',
       'auto_reconnect',
       'tablet_mode',
+      'xbox_console_model',
     ];
     for (const k of keys) expect(s).toHaveProperty(k);
   });

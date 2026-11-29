@@ -8,7 +8,7 @@ import LL from '$lib/i18n/i18n-svelte';
  * redeclared in `+page.svelte`) so the sidebar, header, status bar and keyboard
  * shortcuts all agree on the legal destinations.
  */
-export type View = 'home' | 'flash' | 'uart' | 'i2c' | 'archive' | 'controller';
+export type View = 'home' | 'flash' | 'uart' | 'xbox' | 'archive' | 'controller';
 
 /**
  * App-wide state that more than one component needs to read or write. Today
@@ -83,4 +83,4 @@ export function completeOnboarding(): void {
 }
 
 /** Order of panels for the Ctrl/Cmd+1..6 keyboard shortcuts. */
-export const SHORTCUT_VIEWS: View[] = ['home', 'flash', 'uart', 'i2c', 'controller', 'archive'];
+export const SHORTCUT_VIEWS: View[] = ['home', 'flash', 'uart', 'xbox', 'controller', 'archive'];

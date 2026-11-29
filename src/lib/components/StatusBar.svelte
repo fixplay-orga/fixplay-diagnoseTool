@@ -1,12 +1,12 @@
 <script lang="ts">
   import { flashBusy, flashProgrammers } from '$lib/stores/flash';
   import { uartConnected, uartReconnecting, dbCodeCount, dbLoading } from '$lib/stores/uart';
-  import { i2cConnected, xboxDbCount, xboxDbLoading } from '$lib/stores/i2c';
+  import { xboxConnected, xboxDbInfo, xboxDbLoading } from '$lib/stores/xbox';
   import { currentVersion } from '$lib/stores/updater';
   import { WifiOff } from 'lucide-svelte';
   import LL from '$lib/i18n/i18n-svelte';
 
-  type View = 'home' | 'flash' | 'uart' | 'i2c' | 'archive' | 'controller';
+  type View = 'home' | 'flash' | 'uart' | 'xbox' | 'archive' | 'controller';
 
   let { onnavigate }: { onnavigate?: (v: View) => void } = $props();
 
@@ -43,22 +43,24 @@
     >
   </button>
 
-  <!-- I2C / Pico status -->
-  <button class={btnCls} onclick={() => onnavigate?.('i2c')} title={$LL.statusBar.i2cTitle()}>
-    <span class="w-1.5 h-1.5 rounded-full {$i2cConnected ? 'bg-green-400' : 'bg-gray-600'}"></span>
-    <span>I2C {$i2cConnected ? $LL.statusBar.connected() : $LL.statusBar.disconnected()}</span>
+  <!-- Xbox POST status -->
+  <button class={btnCls} onclick={() => onnavigate?.('xbox')} title={$LL.statusBar.xboxTitle()}>
+    <span class="w-1.5 h-1.5 rounded-full {$xboxConnected ? 'bg-green-400' : 'bg-gray-600'}"></span>
+    <span
+      >Xbox {$xboxConnected ? $LL.statusBar.connected() : $LL.statusBar.disconnected()}</span
+    >
   </button>
 
-  <!-- Xbox DB status -->
+  <!-- Xbox POST DB status -->
   {#if $xboxDbLoading}
-    <button class={btnCls} onclick={() => onnavigate?.('i2c')} title={$LL.statusBar.i2cTitle()}>
+    <button class={btnCls} onclick={() => onnavigate?.('xbox')} title={$LL.statusBar.xboxTitle()}>
       <span class="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse"></span>
       <span>{$LL.statusBar.xboxDbLoading()}</span>
     </button>
-  {:else if $xboxDbCount != null}
-    <button class={btnCls} onclick={() => onnavigate?.('i2c')} title={$LL.statusBar.i2cTitle()}>
+  {:else if $xboxDbInfo}
+    <button class={btnCls} onclick={() => onnavigate?.('xbox')} title={$LL.statusBar.xboxTitle()}>
       <span class="w-1.5 h-1.5 rounded-full bg-green-400"></span>
-      <span>{$LL.statusBar.xboxDb({ count: $xboxDbCount.toLocaleString() })}</span>
+      <span>{$LL.statusBar.xboxDb({ count: $xboxDbInfo.count.toLocaleString() })}</span>
     </button>
   {/if}
 
