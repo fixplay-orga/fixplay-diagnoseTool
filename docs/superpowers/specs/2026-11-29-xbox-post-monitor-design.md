@@ -178,7 +178,7 @@ pub xbox_db:      Arc<Mutex<Option<XboxPostDb>>>,
 | `xbox_update_db()` | `XboxDbInfo { count, updated, source }` |
 | `xbox_get_db_info()` | `Option<XboxDbInfo>` |
 | `xbox_search_db(query, console?)` | `Vec<SearchResult>` |
-| `xbox_save_log(path, content)` | `()`; refuses > 5 MB; writes UTF-8 |
+| _(log saving)_ | Reuses the existing `save_text_file` command — no duplicate write path |
 
 Entry payload:
 
@@ -210,7 +210,7 @@ pub struct PostEntryPayload {
 1. **Toolbar:** port dropdown + refresh, Connect/Disconnect, console-model dropdown, firmware info chips (version, build date, mirror/rotation/timestamps/colors), DB status + update button.
 2. **Live log:** poll `xbox_poll` every 250 ms while connected; rows `HH:mm:ss.SSS  SMC: 0xE001  [FATAL_V12]  description`, severity colour (red error, amber warning, gray info), optional `+N.NNN mS`; toggles Pause, Autoscroll, Errors-only, flavour filter; Clear; "N Zeilen verworfen" banner from `dropped`.
 3. **Empty state:** explains standby power / wiring requirement; no-output ≠ no error.
-4. **Save log:** `plugin-dialog` save picker, content built in the frontend (header: console model, firmware, app version, timestamp; then decoded lines + raw section) and written via `xbox_save_log`.
+4. **Save log:** `plugin-dialog` save picker, content built in the frontend (header: console model, firmware, app version, timestamp; then decoded lines + raw section) and written via the existing `save_text_file` command.
 5. **DB search:** query by code/name/description, console filter, results with severity badges (moved from the removed I2C panel).
 
 **Status bar** — Xbox DB chip now reflects the POST database.
