@@ -644,7 +644,7 @@ Types mirror the Rust serde field names exactly (snake_case where the Rust struc
 
 - [ ] **Step 4: Replace I2C mocks with Xbox mocks**
 
-`mock/state.ts`: replace `i2c: MockI2cState` with `xbox: MockXboxState { ports, connected, info, entries, db_count }` and update `ERROR_INJECTABLE` (`xbox_connect`, `xbox_update_db`). Delete `MockI2cState`. `mock/core.ts`: replace the `i2c_*` handlers with `xbox_*` handlers: `xbox_list_ports`, `xbox_connect` (sets connected, seeds 6 entries including `0xE001` and `0x10000a113`), `xbox_disconnect`, `xbox_poll` (returns seeded entries once, then empty), `xbox_set_console_model`, `xbox_send_firmware_option`, `xbox_update_db`, `xbox_get_db_info`, `xbox_search_db`. `mock/_shared.ts`: drop `i2c_baud_rate`, add `xbox_console_model: 'XOP'`.
+`mock/state.ts`: replace `i2c: MockI2cState` with `xbox: MockXboxState { ports, connected, info, entries, db_count }` and update `ERROR_INJECTABLE` (`xbox_connect`, `xbox_update_db`). Delete `MockI2cState`. `mock/core.ts`: replace the `i2c_*` handlers with `xbox_*` handlers: `xbox_list_ports`, `xbox_connect` (sets connected, seeds 6 entries including `0xE001` and `0x10000a113`), `xbox_disconnect`, `xbox_poll` (returns seeded entries once, then empty), `xbox_set_console_model`, `xbox_send_firmware_option`, `xbox_update_db`, `xbox_get_db_info`, `xbox_search_db`. `mock/_shared.ts`: drop `i2c_baud_rate`, add `xbox_console_model: 'XOP'`. Also make the `save_text_file` mock store the content in `mockState.lastSavedText` (a new string field) — the Task 9 save-log test asserts on it.
 
 - [ ] **Step 5: Verify**
 
@@ -666,7 +666,7 @@ git commit -m "feat(xbox-post): frontend API, store and mock layer (#127)"
 - Create: `src/lib/components/XboxPanel.svelte`
 - Create: `src/lib/components/XboxPanel.test.ts`
 - Delete: `src/lib/components/I2cPanel.svelte`, `src/lib/stores/i2c.ts`, `src/lib/stores/i2c.test.ts`
-- Modify: `src/lib/stores/app.ts`, `src/lib/stores/recents.ts`, `src/lib/components/Sidebar.svelte`, `Header.svelte`, `StatusBar.svelte`, `StatusBar.test.ts`, `HomePanel.svelte`, `OnboardingModal.svelte`, `SettingsPanel.svelte`, `HardwareGuide.svelte`, `MockPanel.svelte`, `MockPanel.test.ts`, `src/routes/+page.svelte`, `src/lib/i18n/de/index.ts`, `src/lib/i18n/en/index.ts` (+ regenerated i18n types)
+- Modify: `src/lib/stores/app.ts`, `src/lib/stores/recents.ts`, `src/lib/components/Sidebar.svelte`, `Header.svelte`, `StatusBar.svelte`, `StatusBar.test.ts`, `HomePanel.svelte`, `OnboardingModal.svelte`, `SettingsPanel.svelte`, `MockPanel.svelte`, `MockPanel.test.ts`, `src/routes/+page.svelte`, `src/lib/i18n/de/index.ts`, `src/lib/i18n/en/index.ts` (+ regenerated i18n types)
 
 **Interfaces:**
 - Consumes: `stores/xbox.ts` and `api/tauri.ts` from Task 8; `plugin-dialog` `save` + `save_text_file`.
@@ -708,12 +708,11 @@ Sections and behaviour:
 - `+page.svelte`: import/wire `XboxPanel` for `$activeView === 'xbox'`.
 - `OnboardingModal.svelte`: replace the I2C tool card with "Xbox POST".
 - `SettingsPanel.svelte`: delete the I2C baud block; `stores/settings.ts` defaults drop `i2c_baud_rate`, add `xbox_console_model: 'XOP'`.
-- `HardwareGuide.svelte`: remove the I2C variant (or leave only a short note if the `variant` union requires a member — then drop the member from call sites).
 - `MockPanel.svelte` + test: remove the I2C tab.
 
 - [ ] **Step 5: i18n**
 
-In `de/index.ts` first: remove `nav.i2c`, `header.i2c`, `home.i2cDesc`, the whole `i18n` group, `settings.i2cBaud*`, `mock.i2cTab`, `statusBar.i2cTitle`/`xboxDb*`; add `nav.xbox` ("Xbox POST"), `header.xbox` ("Xbox POST-Diagnose"), `home.xboxDesc`, `statusBar.xboxTitle`, `statusBar.xboxDbLoading`, `statusBar.xboxDb`. Add the `xbox` namespace: `port`, `refresh`, `connect`, `disconnect`, `console`, `firmware`, `db`, `updateDb`, `pause`, `autoscroll`, `errorsOnly`, `allFlavors`, `clear`, `save`, `saveTitle`, `empty`, `dropped`, `search`, `searchPlaceholder`, `noResults`, `connected`, `disconnected`, `errorConnect`. Mirror every key in `en/index.ts`, then `npm run i18n`.
+In `de/index.ts` first: remove `nav.i2c`, `header.i2c`, `home.i2cDesc`, the whole `i18n` group, `settings.i2cBaud*`, `mock.i2cTab`, and `statusBar.i2cTitle`; keep the existing `statusBar.xboxDbLoading`/`xboxDb` keys (they now describe the POST DB); add `nav.xbox` ("Xbox POST"), `header.xbox` ("Xbox POST-Diagnose"), `home.xboxDesc`, `statusBar.xboxTitle`. Add the `xbox` namespace: `port`, `refresh`, `connect`, `disconnect`, `console`, `firmware`, `db`, `updateDb`, `pause`, `autoscroll`, `errorsOnly`, `allFlavors`, `clear`, `save`, `saveTitle`, `empty`, `dropped`, `search`, `searchPlaceholder`, `noResults`, `connected`, `disconnected`, `errorConnect`. Mirror every key in `en/index.ts`, then `npm run i18n`.
 
 - [ ] **Step 6: Verify**
 
