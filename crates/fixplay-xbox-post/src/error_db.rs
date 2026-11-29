@@ -6,11 +6,15 @@
 //! only joins a validated filename, and [`verify_hash`] checks a SHA-256
 //! digest. File and network I/O are owned by the database loader.
 
+use std::fs::File;
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
 
 use base64::engine::general_purpose::URL_SAFE;
 use base64::Engine;
 use fixplay_core::error::XboxPostError;
+use fixplay_core::error_db::MAX_FETCH_BYTES;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -232,6 +236,258 @@ pub fn verify_hash(bytes: &[u8], b64url: &str) -> bool {
     expected == Sha256::digest(bytes).as_slice()
 }
 
+/// Upstream base URL of the Xbox community error database.
+pub const META_BASE_URL: &str = "https://errors.xboxresearch.com/";
+
+/// Maximum duration of a single HTTP request issued by
+/// [`XboxPostDb::fetch_and_cache`].
+const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The `metaType` values this crate knows how to parse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MetaKind {
+    PostCodes,
+    ErrorMasks,
+    OsErrors,
+}
+
+impl MetaKind {
+    /// Maps a manifest `metaType`; unknown kinds are ignored by the loader.
+    fn parse(meta_type: &str) -> Option<Self> {
+        match meta_type {
+            "PostCodes" => Some(Self::PostCodes),
+            "ErrorMasks" => Some(Self::ErrorMasks),
+            "OSErrors" => Some(Self::OsErrors),
+            _ => None,
+        }
+    }
+}
+
+/// A loaded and hash-verified Xbox POST error database.
+///
+/// Build one with [`XboxPostDb::from_dir`] for a local, cached or bundled
+/// directory, or with [`XboxPostDb::fetch_and_cache`] to download the latest
+/// upstream snapshot atomically. [`XboxPostDb::source`] reports how the data
+/// was loaded so the Tauri layer can label cache/bundled/fetched.
+#[derive(Debug, Clone)]
+pub struct XboxPostDb {
+    post_codes: Vec<PostCodeDef>,
+    error_masks: Vec<ErrorMaskDef>,
+    os_errors: Vec<OsErrorDef>,
+    updated: Option<String>,
+    source: String,
+}
+
+impl XboxPostDb {
+    /// Loads and verifies a database from `dir`.
+    ///
+    /// `meta.json` must declare `formatVersion == 2`. Every known item is
+    /// path-guarded with [`safe_meta_path`], read with the
+    /// [`MAX_FETCH_BYTES`] cap and rejected unless its SHA-256 digest matches
+    /// the manifest. Unknown `metaType`s are ignored. The resulting
+    /// [`Self::source`] is `"dir"`.
+    pub fn from_dir(dir: &Path) -> Result<Self, XboxPostError> {
+        let meta_bytes = read_capped(&dir.join("meta.json"), MAX_FETCH_BYTES)?;
+        let meta = parse_meta(&utf8(&meta_bytes, "meta.json")?)?;
+
+        let mut db = Self {
+            post_codes: Vec::new(),
+            error_masks: Vec::new(),
+            os_errors: Vec::new(),
+            updated: meta.updated.clone(),
+            source: "dir".to_string(),
+        };
+
+        for item in &meta.items {
+            let Some(kind) = MetaKind::parse(&item.meta_type) else {
+                continue;
+            };
+            let path = safe_meta_path(dir, &item.path)?;
+            let bytes = read_capped(&path, MAX_FETCH_BYTES)?;
+            if !verify_hash(&bytes, &item.hash) {
+                return Err(XboxPostError::Db(format!("hash mismatch for {}", item.path)));
+            }
+            let text = utf8(&bytes, &item.path)?;
+            match kind {
+                MetaKind::PostCodes => db.post_codes = parse_post_codes(&text)?,
+                MetaKind::ErrorMasks => db.error_masks = parse_error_masks(&text)?,
+                MetaKind::OsErrors => db.os_errors = parse_os_errors(&text)?,
+            }
+        }
+        Ok(db)
+    }
+
+    /// Downloads the latest database from [`META_BASE_URL`] into `dir` and
+    /// returns it.
+    ///
+    /// All files are downloaded and hash-checked in memory before anything is
+    /// written. Only after every file verifies are `meta.json` and the CSVs
+    /// installed through [`install_verified`] (temp file + atomic rename), so a
+    /// failed or tampered download can never replace a working cache; at most
+    /// a `.tmp` file remains.
+    pub fn fetch_and_cache(dir: &Path) -> Result<Self, XboxPostError> {
+        Self::fetch_from(META_BASE_URL, dir)
+    }
+
+    /// Shared fetch implementation; `base_url` must end with `/`.
+    fn fetch_from(base_url: &str, dir: &Path) -> Result<Self, XboxPostError> {
+        let client = reqwest::blocking::Client::builder()
+            .timeout(FETCH_TIMEOUT)
+            .build()
+            .map_err(|e| XboxPostError::Db(format!("HTTP-Client: {e}")))?;
+
+        let meta_bytes = fetch_capped(&client, &format!("{base_url}meta.json"))?;
+        let meta = parse_meta(&utf8(&meta_bytes, "meta.json")?)?;
+
+        let mut downloads = Vec::new();
+        for item in &meta.items {
+            if MetaKind::parse(&item.meta_type).is_none() {
+                continue;
+            }
+            let target = safe_meta_path(dir, &item.path)?;
+            let url = format!("{base_url}{}", item.path);
+            let bytes = fetch_capped(&client, &url)?;
+            if !verify_hash(&bytes, &item.hash) {
+                return Err(XboxPostError::Db(format!("hash mismatch for {}", item.path)));
+            }
+            downloads.push((target, bytes, item.hash.clone()));
+        }
+
+        std::fs::create_dir_all(dir)
+            .map_err(|e| XboxPostError::Db(format!("Cache-Verzeichnis {}: {e}", dir.display())))?;
+
+        // `meta.json` carries no hash of its own, so its computed digest lets
+        // the same atomic install path apply.
+        let meta_hash = URL_SAFE.encode(Sha256::digest(&meta_bytes));
+        install_verified(&dir.join("meta.json"), &meta_bytes, &meta_hash)?;
+        for (target, bytes, hash) in downloads {
+            install_verified(&target, &bytes, &hash)?;
+        }
+
+        Self::from_dir(dir)
+    }
+
+    /// Number of definitions loaded across all three tables.
+    pub fn len(&self) -> usize {
+        self.post_codes.len() + self.error_masks.len() + self.os_errors.len()
+    }
+
+    /// Whether the database holds no definitions at all.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Upstream `updated` timestamp from `meta.json`, if the manifest has one.
+    pub fn updated(&self) -> Option<&str> {
+        self.updated.as_deref()
+    }
+
+    /// How the database was loaded (`"dir"` for [`Self::from_dir`]).
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
+    /// Builds a database directly from rows for test fixtures (test-only).
+    #[cfg(test)]
+    pub(crate) fn from_rows(
+        post_codes: Vec<PostCodeDef>,
+        error_masks: Vec<ErrorMaskDef>,
+        os_errors: Vec<OsErrorDef>,
+    ) -> Self {
+        Self {
+            post_codes,
+            error_masks,
+            os_errors,
+            updated: None,
+            source: "rows".to_string(),
+        }
+    }
+}
+
+/// Reads at most `max` bytes from `path`, erroring when the file is larger.
+///
+/// One byte beyond the limit is read so an oversized file is detected without
+/// ever buffering more than `max + 1` bytes.
+pub fn read_capped(path: &Path, max: u64) -> Result<Vec<u8>, XboxPostError> {
+    let file = File::open(path).map_err(|e| XboxPostError::Db(format!("{}: {e}", path.display())))?;
+    let mut bytes = Vec::new();
+    file.take(max.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|e| XboxPostError::Db(format!("{}: {e}", path.display())))?;
+    if bytes.len() as u64 > max {
+        return Err(XboxPostError::Db(format!(
+            "file too large: {} (> {max} Bytes)",
+            path.display()
+        )));
+    }
+    Ok(bytes)
+}
+
+/// Installs `bytes` at `target` if they match `hash`, atomically.
+///
+/// The digest is checked first, then `<target>.tmp` is written in the same
+/// directory and renamed over `target`. If verification, writing or renaming
+/// fails, the temporary file is removed and the existing `target` is left
+/// untouched, so a bad download can never clobber a good cache file.
+pub fn install_verified(target: &Path, bytes: &[u8], hash: &str) -> Result<(), XboxPostError> {
+    if !verify_hash(bytes, hash) {
+        return Err(XboxPostError::Db(format!("hash mismatch for {}", target.display())));
+    }
+
+    let mut tmp_name = target.as_os_str().to_os_string();
+    tmp_name.push(".tmp");
+    let tmp = PathBuf::from(tmp_name);
+
+    let installed = std::fs::write(&tmp, bytes)
+        .map_err(|e| XboxPostError::Db(format!("{}: {e}", tmp.display())))
+        .and_then(|()| {
+            std::fs::rename(&tmp, target).map_err(|e| XboxPostError::Db(format!("{}: {e}", target.display())))
+        });
+
+    if installed.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    installed
+}
+
+/// Decodes UTF-8 text, naming the offending manifest item in the error.
+fn utf8(bytes: &[u8], name: &str) -> Result<String, XboxPostError> {
+    std::str::from_utf8(bytes)
+        .map(str::to_owned)
+        .map_err(|e| XboxPostError::Db(format!("{name}: kein gültiges UTF-8 ({e})")))
+}
+
+/// Downloads one URL with the HTTP-status and [`MAX_FETCH_BYTES`] guards.
+fn fetch_capped(client: &reqwest::blocking::Client, url: &str) -> Result<Vec<u8>, XboxPostError> {
+    let response = client
+        .get(url)
+        .send()
+        .map_err(|e| XboxPostError::Db(format!("Download fehlgeschlagen ({url}): {e}")))?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(XboxPostError::Db(format!("HTTP {status} für {url}")));
+    }
+    if let Some(len) = response.content_length() {
+        if len > MAX_FETCH_BYTES {
+            return Err(XboxPostError::Db(format!(
+                "Antwort zu groß: {len} Bytes für {url} (> {MAX_FETCH_BYTES})"
+            )));
+        }
+    }
+
+    let mut bytes = Vec::new();
+    response
+        .take(MAX_FETCH_BYTES.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|e| XboxPostError::Db(format!("Download fehlgeschlagen ({url}): {e}")))?;
+    if bytes.len() as u64 > MAX_FETCH_BYTES {
+        return Err(XboxPostError::Db(format!(
+            "Antwort zu groß: mehr als {MAX_FETCH_BYTES} Bytes für {url}"
+        )));
+    }
+    Ok(bytes)
+}
+
 /// Builds a permissive CSV reader (variable field counts are tolerated so a
 /// short row is a row-level error, not a file-level one).
 fn csv_reader(csv: &str) -> csv::Reader<&[u8]> {
@@ -312,7 +568,105 @@ mod tests {
     use super::*;
     use base64::Engine;
     use sha2::Digest;
-    use std::path::Path;
+    use std::collections::HashMap;
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::thread;
+
+    /// Minimal self-cleaning temporary directory for the loader/fetch tests.
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            static COUNTER: AtomicU64 = AtomicU64::new(0);
+            let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!("fixplay-xbox-post-{}-{tag}-{unique}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// One valid `postcodes.csv` row.
+    const VALID_CSV: &str =
+        "Console,Type,Code,Bitmask,IsError,Name,Description\nXOP,SMC,0xE001,0xFFFF,1,FATAL_V12,desc\n";
+
+    /// Base64url SHA-256 digest, the encoding used by `meta.json`.
+    fn hash_of(bytes: &[u8]) -> String {
+        base64::engine::general_purpose::URL_SAFE.encode(sha2::Sha256::digest(bytes))
+    }
+
+    /// Writes `meta.json` describing exactly the given `(metaType, path)` items
+    /// with the hashes of the already-written files.
+    fn write_meta(dir: &Path, updated: Option<&str>, items: &[(&str, &str)]) {
+        let items = items
+            .iter()
+            .map(|(meta_type, path)| {
+                let bytes = std::fs::read(dir.join(path)).unwrap();
+                format!(
+                    r#"{{"metaType":"{meta_type}","path":"{path}","hash":"{}"}}"#,
+                    hash_of(&bytes)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        let updated = updated
+            .map(|value| format!(r#","updated":"{value}""#))
+            .unwrap_or_default();
+        std::fs::write(
+            dir.join("meta.json"),
+            format!(r#"{{"formatVersion":2{updated},"items":[{items}]}}"#),
+        )
+        .unwrap();
+    }
+
+    /// Serves `routes` (request path → body) over a local HTTP/1.1 socket and
+    /// answers exactly `requests` connections, then stops.
+    fn serve(routes: HashMap<String, Vec<u8>>, requests: usize) -> (String, thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/", listener.local_addr().unwrap());
+        let handle = thread::spawn(move || {
+            for _ in 0..requests {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut request_line = String::new();
+                reader.read_line(&mut request_line).unwrap();
+                let path = request_line.split_whitespace().nth(1).unwrap_or("/");
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap() > 2 {
+                    line.clear();
+                }
+                match routes.get(path) {
+                    Some(body) => respond(&mut stream, "200 OK", body),
+                    None => respond(&mut stream, "404 Not Found", b"not found"),
+                }
+            }
+        });
+        (base, handle)
+    }
+
+    /// Writes one HTTP/1.1 response and closes the connection.
+    fn respond(stream: &mut TcpStream, status: &str, body: &[u8]) {
+        let header = format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
+        stream.write_all(header.as_bytes()).unwrap();
+        stream.write_all(body).unwrap();
+        stream.flush().unwrap();
+    }
 
     #[test]
     fn parse_post_codes_handles_quoting_and_escaped_quotes() {
@@ -428,5 +782,202 @@ mod tests {
         assert!(!verify_hash(b"hello", ""));
         assert!(!verify_hash(b"other", &padded));
         assert!(!verify_hash(b"hello", "not base64!"));
+    }
+
+    #[test]
+    fn meta_base_url_points_at_the_community_database() {
+        assert_eq!(META_BASE_URL, "https://errors.xboxresearch.com/");
+    }
+
+    #[test]
+    fn from_dir_loads_a_verified_file_and_marks_the_source() {
+        let dir = TempDir::new("load");
+        std::fs::write(dir.path().join("postcodes.csv"), VALID_CSV).unwrap();
+        write_meta(
+            dir.path(),
+            Some("2026-08-30T21:31:04Z"),
+            &[("PostCodes", "postcodes.csv")],
+        );
+
+        let db = XboxPostDb::from_dir(dir.path()).unwrap();
+        assert_eq!(db.len(), 1);
+        assert_eq!(db.source(), "dir");
+        assert_eq!(db.updated(), Some("2026-08-30T21:31:04Z"));
+        assert!(!db.is_empty());
+    }
+
+    #[test]
+    fn from_dir_loads_all_three_tables_and_unknown_types_are_ignored() {
+        let dir = TempDir::new("all-kinds");
+        let post = VALID_CSV;
+        let masks = "Console,Type,Bitmask,Code,Name,Description\nXOP,SMC,0xFF00,0xE000,FATAL,desc\n";
+        let os = "Console,Type,Code,Name,Description\nALL,OS,0x80070002,ERROR_FILE_NOT_FOUND,desc\n";
+        std::fs::write(dir.path().join("postcodes.csv"), post).unwrap();
+        std::fs::write(dir.path().join("errormasks.csv"), masks).unwrap();
+        std::fs::write(dir.path().join("oserrors.csv"), os).unwrap();
+        write_meta(
+            dir.path(),
+            None,
+            &[
+                ("PostCodes", "postcodes.csv"),
+                ("ErrorMasks", "errormasks.csv"),
+                ("OSErrors", "oserrors.csv"),
+            ],
+        );
+
+        // Append an unknown item: it is ignored without needing a file on disk.
+        let meta = std::fs::read_to_string(dir.path().join("meta.json")).unwrap().replace(
+            r#""items":["#,
+            r#""items":[{"metaType":"FutureCodes","path":"future.csv","hash":"AAAA"},"#,
+        );
+        std::fs::write(dir.path().join("meta.json"), meta).unwrap();
+
+        let db = XboxPostDb::from_dir(dir.path()).unwrap();
+        assert_eq!(db.len(), 3);
+        assert_eq!(db.updated(), None);
+    }
+
+    #[test]
+    fn from_dir_rejects_a_hash_mismatch_and_leaves_the_file_untouched() {
+        let dir = TempDir::new("tamper");
+        std::fs::write(dir.path().join("postcodes.csv"), VALID_CSV).unwrap();
+        write_meta(dir.path(), None, &[("PostCodes", "postcodes.csv")]);
+        assert!(XboxPostDb::from_dir(dir.path()).is_ok());
+
+        std::fs::write(dir.path().join("postcodes.csv"), b"tampered").unwrap();
+        assert!(XboxPostDb::from_dir(dir.path()).is_err());
+        assert_eq!(std::fs::read(dir.path().join("postcodes.csv")).unwrap(), b"tampered");
+    }
+
+    #[test]
+    fn from_dir_rejects_a_malformed_meta_version() {
+        let dir = TempDir::new("bad-version");
+        std::fs::write(dir.path().join("meta.json"), r#"{"formatVersion":1,"items":[]}"#).unwrap();
+        assert!(XboxPostDb::from_dir(dir.path()).is_err());
+    }
+
+    #[test]
+    fn read_capped_enforces_the_size_limit() {
+        let dir = TempDir::new("capped");
+        let path = dir.path().join("postcodes.csv");
+        std::fs::write(&path, b"12345").unwrap();
+
+        assert!(read_capped(&path, 4).is_err());
+        assert_eq!(read_capped(&path, 5).unwrap(), b"12345");
+        assert_eq!(read_capped(&path, 6).unwrap(), b"12345");
+        assert!(read_capped(&dir.path().join("missing"), 5).is_err());
+    }
+
+    #[test]
+    fn install_verified_rejects_a_bad_hash_and_keeps_the_target() {
+        let dir = TempDir::new("install");
+        let target = dir.path().join("good.csv");
+        std::fs::write(&target, b"good").unwrap();
+
+        assert!(install_verified(&target, b"evil", "AAAA").is_err());
+        assert_eq!(std::fs::read(&target).unwrap(), b"good");
+
+        install_verified(&target, b"new", &hash_of(b"new")).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"new");
+        assert!(!dir.path().join("good.csv.tmp").exists());
+    }
+
+    #[test]
+    fn from_rows_builds_a_fixture_database() {
+        let db = XboxPostDb::from_rows(
+            vec![PostCodeDef {
+                consoles: vec!["XOP".into()],
+                flavor: Flavor::Smc,
+                code: 0xE001,
+                bitmask: None,
+                is_error: true,
+                name: "FATAL_V12".into(),
+                description: "desc".into(),
+            }],
+            Vec::new(),
+            Vec::new(),
+        );
+        assert_eq!(db.len(), 1);
+        assert_eq!(db.source(), "rows");
+        assert_eq!(db.updated(), None);
+    }
+
+    #[test]
+    fn fetch_from_downloads_verifies_and_installs() {
+        let dir = TempDir::new("fetch-ok");
+        let csv = VALID_CSV.as_bytes().to_vec();
+        let meta = format!(
+            r#"{{"formatVersion":2,"updated":"2026-08-30T21:31:04Z","items":[{{"metaType":"PostCodes","path":"postcodes.csv","hash":"{}"}}]}}"#,
+            hash_of(&csv)
+        );
+        let routes = HashMap::from([
+            ("/meta.json".to_string(), meta.into_bytes()),
+            ("/postcodes.csv".to_string(), csv),
+        ]);
+        let (base, server) = serve(routes, 2);
+
+        let db = XboxPostDb::fetch_from(&base, dir.path()).unwrap();
+        server.join().unwrap();
+
+        assert_eq!(db.len(), 1);
+        assert_eq!(db.source(), "dir");
+        assert_eq!(db.updated(), Some("2026-08-30T21:31:04Z"));
+        assert_eq!(
+            std::fs::read(dir.path().join("postcodes.csv")).unwrap(),
+            VALID_CSV.as_bytes()
+        );
+    }
+
+    #[test]
+    fn fetch_from_rejects_a_bad_hash_and_keeps_the_existing_cache() {
+        let dir = TempDir::new("fetch-bad");
+        std::fs::write(dir.path().join("meta.json"), b"old-meta").unwrap();
+        std::fs::write(dir.path().join("postcodes.csv"), b"old-csv").unwrap();
+
+        let meta = format!(
+            r#"{{"formatVersion":2,"items":[{{"metaType":"PostCodes","path":"postcodes.csv","hash":"{}"}}]}}"#,
+            hash_of(VALID_CSV.as_bytes())
+        );
+        let routes = HashMap::from([
+            ("/meta.json".to_string(), meta.into_bytes()),
+            ("/postcodes.csv".to_string(), b"tampered".to_vec()),
+        ]);
+        let (base, server) = serve(routes, 2);
+
+        assert!(XboxPostDb::fetch_from(&base, dir.path()).is_err());
+        server.join().unwrap();
+
+        // The failed download must not have touched the good cache.
+        assert_eq!(std::fs::read(dir.path().join("meta.json")).unwrap(), b"old-meta");
+        assert_eq!(std::fs::read(dir.path().join("postcodes.csv")).unwrap(), b"old-csv");
+        assert!(!dir.path().join("postcodes.csv.tmp").exists());
+    }
+
+    #[test]
+    fn fetch_from_rejects_http_error_statuses() {
+        let dir = TempDir::new("fetch-404");
+        let (base, server) = serve(HashMap::new(), 1);
+
+        assert!(XboxPostDb::fetch_from(&base, dir.path()).is_err());
+        server.join().unwrap();
+        assert!(!dir.path().join("meta.json").exists());
+    }
+
+    #[test]
+    fn bundled_snapshot_loads_if_present() {
+        // The snapshot is generated by `scripts/fetch-xbox-meta.sh` and bundled
+        // by `src-tauri`; the crate test skips gracefully if it is absent.
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/resources/xbox-meta");
+        if !dir.join("meta.json").exists() {
+            return;
+        }
+        let db = XboxPostDb::from_dir(&dir).unwrap();
+        assert!(
+            db.len() > 400,
+            "snapshot should hold the full database, got {}",
+            db.len()
+        );
+        assert_eq!(db.source(), "dir");
+        assert!(db.updated().is_some());
     }
 }

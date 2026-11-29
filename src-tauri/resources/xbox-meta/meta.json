@@ -1,0 +1,21 @@
+{
+  "formatVersion": 2,
+  "updated": "2026-08-30T19:31:04.868785+00:00",
+  "items": [
+    {
+      "metaType": "PostCodes",
+      "path": "postcodes.csv",
+      "hash": "xe5SkPITgmhVeYP9-6I_kVkWRUdw9yLvMxzRYF_PyJA="
+    },
+    {
+      "metaType": "ErrorMasks",
+      "path": "errormasks.csv",
+      "hash": "79gM5vlFOh8PDA-Z2LEPxwBO_Dxd9F0otOCFP2_JL5A="
+    },
+    {
+      "metaType": "OSErrors",
+      "path": "oserrors.csv",
+      "hash": "5O3siOgvrOQjeQ3JjkBcb_AK2csDIa0ECdqivYh1-Sw="
+    }
+  ]
+}
