@@ -11,8 +11,11 @@
 pub mod decoder;
 /// Error-database row types, CSV/meta parsers, path guard and hash verification.
 pub mod error_db;
+/// Serial transport and REPL handshake for a PicoDurangoPOST device.
+pub mod port;
 /// Pure parsing of the PicoDurangoPOST serial protocol.
 pub mod protocol;
 
 pub use decoder::*;
+pub use port::*;
 pub use protocol::*;
