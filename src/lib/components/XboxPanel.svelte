@@ -138,7 +138,9 @@
   }
 
   function startPolling(): void {
-    stopPolling();
+    // Exactly one interval: connect-after-mount, mount-after-connect and a
+    // stale timer can never stack a second 250 ms loop.
+    if (pollTimer) return;
     pollTimer = setInterval(() => void pollTick(), 250);
   }
 
@@ -308,6 +310,15 @@
   });
 
   onMount(async () => {
+    // The backend keeps buffering while another panel is shown, but this
+    // component's interval was stopped on unmount. Re-mounting while still
+    // connected must drain once immediately (catching up on those lines) and
+    // resume the 250 ms loop. startPolling() is idempotent, so a connect that
+    // races this mount never leaves two intervals behind.
+    if (get(xboxConnected)) {
+      void pollTick();
+      startPolling();
+    }
     await refreshPorts();
     const settings = await settingsGet().catch(() => null);
     if (settings) {
