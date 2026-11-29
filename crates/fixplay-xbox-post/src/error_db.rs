@@ -18,7 +18,8 @@ use fixplay_core::error_db::MAX_FETCH_BYTES;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use crate::Flavor;
+use crate::decoder::{decode_rows, search_rows, DecodedCode, SearchResult};
+use crate::protocol::{Console, Flavor};
 
 /// The only `meta.json` schema version this crate understands.
 const SUPPORTED_FORMAT_VERSION: u32 = 2;
@@ -385,6 +386,33 @@ impl XboxPostDb {
     /// How the database was loaded (`"dir"` for [`Self::from_dir`]).
     pub fn source(&self) -> &str {
         &self.source
+    }
+
+    /// Decodes `code` against the database for `flavor` and `console`.
+    ///
+    /// Runs the five-stage algorithm described in [`crate::decoder`]: exact
+    /// rows, bitmask rows, error masks, OS error codes and finally a fallback
+    /// with an empty name/description and [`crate::decoder::Severity::Info`].
+    pub fn decode(&self, code: u64, flavor: Flavor, console: Console) -> DecodedCode {
+        decode_rows(
+            &self.post_codes,
+            &self.error_masks,
+            &self.os_errors,
+            code,
+            flavor,
+            console,
+        )
+    }
+
+    /// Searches the database for `query`, optionally restricted to `console`.
+    ///
+    /// The match is a case-insensitive substring over the `0x`-prefixed code,
+    /// the bare hex code, the name and the description. Result names carry the
+    /// flavor prefix (e.g. `SMC_FATAL_V12`). At most
+    /// [`crate::decoder::SEARCH_LIMIT`] results are returned; an empty or
+    /// whitespace-only query yields no results.
+    pub fn search(&self, query: &str, console: Option<Console>) -> Vec<SearchResult> {
+        search_rows(&self.post_codes, &self.error_masks, &self.os_errors, query, console)
     }
 
     /// Builds a database directly from rows for test fixtures (test-only).
