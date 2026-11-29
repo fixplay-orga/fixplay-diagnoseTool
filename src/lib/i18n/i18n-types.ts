@@ -2308,6 +2308,10 @@ type RootTranslation = {
 		 */
 		dualsenseLine: string
 		/**
+		 * X​b​o​x​-​P​O​S​T​-​D​a​t​e​n​b​a​n​k​ ​v​o​n​ ​e​r​r​o​r​s​.​x​b​o​x​r​e​s​e​a​r​c​h​.​c​o​m​ ​—​ ​P​r​o​t​o​k​o​l​l​-​R​e​f​e​r​e​n​z​:​ ​X​b​o​x​P​o​s​t​c​o​d​e​M​o​n​i​t​o​r​ ​u​n​d​ ​P​i​c​o​D​u​r​a​n​g​o​P​O​S​T​ ​v​o​n​ ​x​b​o​x​o​n​e​r​e​s​e​a​r​c​h​ ​(​M​I​T​)
+		 */
+		xboxLine: string
+		/**
 		 * G​i​t​H​u​b
 		 */
 		github: string
@@ -5545,6 +5549,10 @@ export type TranslationFunctions = {
 		 * DualSense HID-Protokoll-Unterstützung
 		 */
 		dualsenseLine: () => LocalizedString
+		/**
+		 * Xbox-POST-Datenbank von errors.xboxresearch.com — Protokoll-Referenz: XboxPostcodeMonitor und PicoDurangoPOST von xboxoneresearch (MIT)
+		 */
+		xboxLine: () => LocalizedString
 		/**
 		 * GitHub
 		 */

@@ -41,6 +41,7 @@
         <p>{$LL.about.builtWith()}</p>
         <p>{$LL.about.flashromLine()}</p>
         <p>{$LL.about.dualsenseLine()}</p>
+        <p>{$LL.about.xboxLine()}</p>
       </div>
 
       <div class="mt-4 flex justify-center gap-3">

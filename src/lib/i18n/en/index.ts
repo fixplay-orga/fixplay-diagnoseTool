@@ -622,6 +622,8 @@ const en: Translation = {
     builtWith: 'Built with Tauri v2 + Svelte 5',
     flashromLine: 'flashrom integration for NOR flash',
     dualsenseLine: 'DualSense HID protocol support',
+    xboxLine:
+      'Xbox POST database from errors.xboxresearch.com — protocol reference: XboxPostcodeMonitor and PicoDurangoPOST by xboxoneresearch (MIT)',
     github: 'GitHub',
     releases: 'Releases',
     wiki: 'Wiki',
