@@ -5,6 +5,7 @@ members = [
     "crates/fixplay-flashrom",
     "crates/fixplay-uart",
     "crates/fixplay-i2c",
+    "crates/fixplay-xbox-post",
     "src-tauri",
 ]
 

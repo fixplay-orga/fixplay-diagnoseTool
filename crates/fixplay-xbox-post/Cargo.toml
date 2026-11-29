@@ -1,0 +1,16 @@
+[package]
+name    = "fixplay-xbox-post"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+fixplay-core = { path = "../fixplay-core" }
+serialport   = "4"
+serde        = { workspace = true }
+serde_json   = { workspace = true }
+thiserror    = { workspace = true }
+tracing      = { workspace = true }
+csv          = "1"
+sha2         = "0.10"
+base64       = "0.22"
+reqwest      = { version = "0.13", features = ["blocking"] }
