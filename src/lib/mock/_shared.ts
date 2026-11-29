@@ -42,7 +42,7 @@ export const settingsStore: AppSettings = {
   flashrom_path: null,
   archive_dir: null,
   baud_rate: 115200,
-  i2c_baud_rate: 115200,
   auto_reconnect: false,
   tablet_mode: false,
+  xbox_console_model: 'XOP',
 };

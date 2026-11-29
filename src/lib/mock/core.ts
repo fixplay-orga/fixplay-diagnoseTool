@@ -7,6 +7,7 @@
 // the MockPanel can change it at runtime — edits apply to the next invoke().
 import { emitLocal, delay, settingsStore } from './_shared';
 import { mockState, getMockState, mockHidRuntime, mockFeatureReplies } from './state';
+import { defaultXboxEntries, defaultXboxInfo } from './state';
 import type { MockControllerInput, HidErrorInjectable } from './state';
 import { fillBtInputCrc, crc32 } from '../controllers/crc32';
 import type {
@@ -18,16 +19,22 @@ import type {
   AppSettings,
   UartPortInfo,
   UartPollResult,
-  I2cPortInfo,
-  I2cErrlogEntry,
-  I2cInfo,
-  I2cPollResult,
-  I2cErrorSearchResult,
+  XboxPortInfo,
+  XboxInfo,
+  XboxPollResult,
+  XboxDbInfo,
+  XboxSearchResult,
+  XboxConsole,
 } from '../api/types';
 import type { HidDeviceInfo, HidPollResult, HidDiagnostics } from '../controllers/tauri-hid-device';
 
 const warn = (cmd: string) =>
   console.warn(`[mock] invoke('${cmd}') has no fake handler — returning undefined`);
+
+/** Console codes accepted by `xbox_set_console_model` (Rust `Console::from_code`). */
+const XBOX_CONSOLES = ['XOP', 'XOS', 'XOX', 'XSS', 'XSX'] as const;
+/** Firmware REPL options accepted by `xbox_send_firmware_option`. */
+const XBOX_FIRMWARE_OPTIONS = ['ts', 'rotate', 'mirror', 'config', 'save'];
 
 /**
  * Build a 64-byte DualSense USB input-report body (report id stripped) from the
@@ -376,8 +383,11 @@ const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknow
     console.log(`[mock] open_path(${args?.path}) — no-op in browser`);
   },
   save_text_file: (args) => {
-    const len = (args?.content as string | undefined)?.length ?? 0;
-    console.log(`[mock] save_text_file(${args?.path}, ${len} bytes) — no-op in browser`);
+    const content = (args?.content as string | undefined) ?? '';
+    mockState.update((s) => ({ ...s, lastSavedText: content }));
+    console.log(
+      `[mock] save_text_file(${args?.path}, ${content.length} bytes) — kept in mockState`
+    );
   },
   app_data_dir_path: () => {
     return '/mock/app-data';
@@ -577,58 +587,106 @@ const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknow
     };
   },
 
-  // --- i2c / Pico bridge / Xbox error-DB ---
-  i2c_list_ports: () => {
+  // --- Xbox POST monitor (PicoDurangoPOST) ---
+  xbox_list_ports: () => {
     const s = getMockState();
-    return <I2cPortInfo[]>s.i2c.ports;
+    return <XboxPortInfo[]>s.xbox.ports.map((p) => ({ ...p }));
   },
-  i2c_connect: async () => {
+  xbox_connect: async () => {
     await delay(120);
+    // Seeds the canned session: firmware info + six decoded POST entries,
+    // drained by the first `xbox_poll` (then the buffer is empty again).
+    const info = getMockState().xbox.info ?? defaultXboxInfo();
+    mockState.update((s) => ({
+      ...s,
+      xbox: { ...s.xbox, connected: true, info, entries: defaultXboxEntries() },
+    }));
+    return <XboxInfo>{ ...info };
   },
-  i2c_disconnect: () => {},
-  i2c_scan: () => {
+  xbox_disconnect: () => {
+    mockState.update((s) => ({
+      ...s,
+      xbox: { ...s.xbox, connected: false, info: null, entries: [] },
+    }));
+  },
+  xbox_poll: () => {
     const s = getMockState();
-    return <number[]>[...s.i2c.scan_results];
-  },
-  i2c_read: (args) => {
-    const len = Number(args?.len ?? 16);
-    return <number[]>Array.from({ length: len }, (_, i) => (i % 17 === 0 ? 0xff : i & 0xff));
-  },
-  i2c_write: () => {},
-  i2c_read_eeprom: (args) => {
-    const len = Number(args?.len ?? 256);
-    return <number[]>Array.from({ length: len }, (_, i) => (i * 7 + 3) & 0xff);
-  },
-  i2c_errlog: () => {
-    const s = getMockState();
-    return <I2cErrlogEntry[]>s.i2c.errlog.map((e) => ({ ...e }));
-  },
-  i2c_info: () => {
-    const s = getMockState();
-    return <I2cInfo | null>(s.i2c.info ? { ...s.i2c.info } : null);
-  },
-  i2c_poll: () => {
-    const s = getMockState();
-    return <I2cPollResult>{
-      connected: s.i2c.connected,
-      db_count: s.i2c.db_count,
+    const entries = s.xbox.entries.map((e) => ({ ...e }));
+    // The backend drains its line buffer; the mock drains the seeded list once.
+    if (entries.length > 0) {
+      mockState.update((st) => ({ ...st, xbox: { ...st.xbox, entries: [] } }));
+    }
+    return <XboxPollResult>{
+      connected: s.xbox.connected,
+      info: s.xbox.info ? { ...s.xbox.info } : null,
+      console: settingsStore.xbox_console_model,
+      entries,
+      dropped: 0,
     };
   },
-  i2c_update_xbox_db: async () => {
+  xbox_set_console_model: (args) => {
+    const model = String(args?.model ?? '');
+    if (!XBOX_CONSOLES.includes(model as XboxConsole)) {
+      throw `Unbekanntes Konsolenmodell: ${model}`;
+    }
+    settingsStore.xbox_console_model = model as XboxConsole;
+  },
+  xbox_send_firmware_option: (args) => {
+    const option = String(args?.option ?? '');
+    if (!XBOX_FIRMWARE_OPTIONS.includes(option)) {
+      throw `Unbekannte Firmware-Option: ${option}`;
+    }
+    const info: XboxInfo = { ...(getMockState().xbox.info ?? defaultXboxInfo()) };
+    // Mirror the firmware's display toggles; `config`/`save` only persist.
+    if (option === 'ts') info.timestamps = !info.timestamps;
+    else if (option === 'rotate') info.portrait = !info.portrait;
+    else if (option === 'mirror') info.mirror = !info.mirror;
+    mockState.update((s) => ({ ...s, xbox: { ...s.xbox, info } }));
+    return info;
+  },
+  xbox_update_db: async () => {
     await delay(400);
-    emitLocal('i2c://db-status', { count: 960, status: 'cached' });
-    return 960;
+    const info: XboxDbInfo = { count: 960, updated: '2026-11-20', source: 'fetched' };
+    mockState.update((s) => ({ ...s, xbox: { ...s.xbox, db_count: info.count } }));
+    emitLocal('xbox://db-status', {
+      loaded: true,
+      count: info.count,
+      source: info.source,
+      updated: info.updated,
+    });
+    return info;
   },
-  i2c_get_db_info: () => {
+  xbox_get_db_info: () => {
     const s = getMockState();
-    return <number | null>s.i2c.db_count;
+    return <XboxDbInfo>{
+      count: s.xbox.db_count,
+      updated: '2026-11-20',
+      source: 'bundled',
+    };
   },
-  i2c_search_xbox_db: (args) => {
-    const s = getMockState();
+  xbox_search_db: (args) => {
     const query = String(args?.query ?? '');
-    return <I2cErrorSearchResult[]>s.i2c.search_results.map((r) => ({
+    // Canned hits mirroring the bundled POST DB; descriptions echo the query
+    // (same convention as uart_search_error_db / i2c_search_xbox_db).
+    const canned: XboxSearchResult[] = [
+      {
+        code: '0xE001',
+        flavor: 'SMC',
+        name: 'FATAL_V12',
+        description: '12-V-Schiene fehlt oder bricht ein (Mock)',
+        is_error: true,
+      },
+      {
+        code: '0x10000A113',
+        flavor: 'OS',
+        name: 'OS_ENET_INIT',
+        description: 'Ethernet-Controller initialisiert nicht (Mock)',
+        is_error: true,
+      },
+    ];
+    return canned.map((r) => ({
       ...r,
-      description: r.description.replace('{query}', query),
+      description: `${r.description} — Treffer für "${query}"`,
     }));
   },
 };

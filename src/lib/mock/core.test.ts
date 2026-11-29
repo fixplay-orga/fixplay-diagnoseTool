@@ -58,10 +58,63 @@ describe('mock search handlers substitute {query}', () => {
     expect(r.some((x) => x.description.includes('thermal'))).toBe(true);
   });
 
-  it('i2c_search_xbox_db interpolates the query into descriptions', async () => {
-    const r = await invoke<{ description: string }[]>('i2c_search_xbox_db', { query: 'overheat' });
+  it('xbox_search_db interpolates the query into descriptions', async () => {
+    const r = await invoke<{ description: string }[]>('xbox_search_db', { query: 'overheat' });
     expect(r.length).toBeGreaterThan(0);
-    expect(r.every((x) => !x.description.includes('{query}'))).toBe(true);
+    expect(r.some((x) => x.description.includes('overheat'))).toBe(true);
+  });
+});
+
+describe('mock Xbox POST handlers (#127)', () => {
+  beforeEach(() => resetMockState());
+
+  it('xbox_connect sets connected and xbox_disconnect clears it', async () => {
+    expect(getMockState().xbox.connected).toBe(false);
+    await invoke('xbox_connect', { port: '/dev/ttyACM0' });
+    expect(getMockState().xbox.connected).toBe(true);
+    expect(getMockState().xbox.info).not.toBeNull();
+    await invoke('xbox_disconnect');
+    expect(getMockState().xbox.connected).toBe(false);
+    expect(getMockState().xbox.info).toBeNull();
+  });
+
+  it('xbox_poll returns the six seeded entries once, then empty', async () => {
+    await invoke('xbox_connect', { port: '/dev/ttyACM0' });
+    const first = await invoke<{
+      connected: boolean;
+      info: { version: string } | null;
+      console: string;
+      entries: { code: number; flavor: string; severity: string }[];
+      dropped: number;
+    }>('xbox_poll');
+    expect(first.connected).toBe(true);
+    expect(first.info?.version).toContain('PicoDurangoPOST');
+    expect(first.console).toBe('XOP');
+    expect(first.entries).toHaveLength(6);
+    expect(first.entries.map((e) => e.code)).toEqual(expect.arrayContaining([0xe001, 0x10000a113]));
+    const fatal = first.entries.find((e) => e.code === 0xe001);
+    expect(fatal?.flavor).toBe('SMC');
+    expect(fatal?.severity).toBe('error');
+
+    const second = await invoke<{ entries: unknown[] }>('xbox_poll');
+    expect(second.entries).toHaveLength(0);
+  });
+
+  it('xbox_set_console_model persists the model reported by xbox_poll', async () => {
+    await invoke('xbox_connect', { port: '/dev/ttyACM0' });
+    await invoke('xbox_set_console_model', { model: 'XSX' });
+    const poll = await invoke<{ console: string }>('xbox_poll');
+    expect(poll.console).toBe('XSX');
+    await expect(invoke('xbox_set_console_model', { model: 'NOPE' })).rejects.toBeDefined();
+    // Keep the shared settings store at its default for the rest of the file.
+    await invoke('xbox_set_console_model', { model: 'XOP' });
+  });
+
+  it('save_text_file remembers the content in mockState.lastSavedText', async () => {
+    await invoke('save_text_file', { path: '/mock/log.txt', content: 'SMC: 0xE001' });
+    expect(getMockState().lastSavedText).toBe('SMC: 0xE001');
+    resetMockState();
+    expect(getMockState().lastSavedText).toBe('');
   });
 });
 

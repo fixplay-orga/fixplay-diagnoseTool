@@ -20,10 +20,9 @@ import type {
   UartPortInfo,
   UartEntryEvent,
   ErrorSearchResult,
-  I2cPortInfo,
-  I2cErrlogEntry,
-  I2cInfo,
-  I2cErrorSearchResult,
+  XboxPortInfo,
+  XboxInfo,
+  XboxEntry,
 } from '$lib/api/types';
 import type { HidDeviceInfo } from '$lib/controllers/tauri-hid-device';
 
@@ -100,23 +99,24 @@ export interface MockHidState {
   input: MockControllerInput;
 }
 
-export interface MockI2cState {
-  ports: I2cPortInfo[];
+export interface MockXboxState {
+  ports: XboxPortInfo[];
   connected: boolean;
-  /** Xbox error-DB entry count, or null if "no DB". */
-  db_count: number | null;
-  /** Addresses returned by `i2c_scan`. */
-  scan_results: number[];
-  errlog: I2cErrlogEntry[];
-  info: I2cInfo | null;
-  search_results: I2cErrorSearchResult[];
+  /** Firmware identity returned by `xbox_connect` / `xbox_poll`. */
+  info: XboxInfo | null;
+  /** Seeded POST entries — `xbox_poll` drains them once, then returns empty. */
+  entries: XboxEntry[];
+  /** Xbox POST error-DB entry count. */
+  db_count: number;
 }
 
 export interface MockState {
   flash: MockFlashState;
   uart: MockUartState;
   hid: MockHidState;
-  i2c: MockI2cState;
+  xbox: MockXboxState;
+  /** Content of the last `save_text_file` call (asserted by the save-log test). */
+  lastSavedText: string;
   /**
    * Error injection: map a command name → error message. When an entry exists,
    * `invoke(cmd)` rejects with that message instead of running the handler, so
@@ -133,10 +133,10 @@ export const ERROR_INJECTABLE: string[] = [
   'flash_write',
   'flash_read_id',
   'uart_connect',
-  'i2c_connect',
+  'xbox_connect',
   'hid_connect',
   'uart_update_error_db',
-  'i2c_update_xbox_db',
+  'xbox_update_db',
 ];
 
 /**
@@ -257,6 +257,59 @@ function defaultUartEntries(): UartEntryEvent[] {
   ];
 }
 
+/** Mock PicoDurangoPOST firmware identity. */
+export function defaultXboxInfo(): XboxInfo {
+  return {
+    version: 'PicoDurangoPOST 1.4.2 (Mock)',
+    build_date: '2026-11-20',
+    mirror: false,
+    portrait: false,
+    timestamps: true,
+    colors: true,
+  };
+}
+
+/**
+ * Six canned decoded POST entries for `xbox_connect` to seed. The Task 9 panel
+ * tests assert on `SMC: 0xE001` (FATAL_V12) and `OS: 0x10000a113`
+ * (OS_ENET_INIT), so those two names/codes must stay stable.
+ */
+export function defaultXboxEntries(): XboxEntry[] {
+  const now = Date.now();
+  const entry = (
+    offset: number,
+    flavor: string,
+    code: number,
+    severity: XboxEntry['severity'],
+    name: string,
+    description: string
+  ): XboxEntry => ({
+    received_at_ms: now + offset,
+    delta_ms: offset === 0 ? null : offset,
+    flavor,
+    code,
+    severity,
+    name,
+    description,
+    raw: `${flavor}: 0x${code.toString(16).toUpperCase()}`,
+  });
+  return [
+    entry(0, 'SMC', 0x0001, 'info', 'SMC_POWER_ON', 'Spannungsversorgung stabil (Mock)'),
+    entry(120, 'SP', 0x0002, 'info', 'SP_BOOT', 'Southbridge startet (Mock)'),
+    entry(240, 'CPU', 0x0003, 'info', 'CPU_INIT', 'CPU-Initialisierung läuft (Mock)'),
+    entry(360, 'SMC', 0xe001, 'error', 'FATAL_V12', '12-V-Schiene fehlt oder bricht ein (Mock)'),
+    entry(
+      480,
+      'OS',
+      0x10000a113,
+      'error',
+      'OS_ENET_INIT',
+      'Ethernet-Controller initialisiert nicht (Mock)'
+    ),
+    entry(600, 'OS', 0x10000a114, 'warning', 'OS_ENET_LINK', 'Kein Link am Ethernet-Port (Mock)'),
+  ];
+}
+
 function defaultHidDevices(): HidDeviceInfo[] {
   return [
     {
@@ -341,38 +394,21 @@ export const DEFAULT_MOCK_STATE: MockState = {
       ],
     },
   },
-  i2c: {
+  xbox: {
     ports: [
-      { name: '/dev/i2c-1', is_pico: true, is_bridge: true, description: 'Pico I2C Bridge (Mock)' },
       {
-        name: '/dev/i2c-0',
-        is_pico: false,
-        is_bridge: false,
-        description: 'On-board I2C bus (Mock)',
+        name: '/dev/ttyACM0',
+        is_pico: true,
+        description: 'PicoDurangoPOST (Mock)',
       },
+      { name: '/dev/ttyUSB0', is_pico: false, description: 'USB-Seriell-Adapter (Mock)' },
     ],
-    connected: true,
+    connected: false,
+    info: null,
+    entries: [],
     db_count: 960,
-    scan_results: [0x48, 0x50, 0x68],
-    errlog: [
-      {
-        code: 'E2000001',
-        timestamp: Date.now(),
-        source: 'GPU',
-        description: 'Beispiel-Xbox-Fehlereintrag (Mock)',
-      },
-    ],
-    info: {
-      firmware: 'pico-i2c-bridge 1.2.0 (Mock)',
-      bus: 'i2c-1',
-      scl: 3,
-      sda: 2,
-      voltage: '3.3V',
-    },
-    search_results: [
-      { code: 'E2000001', description: 'Mock-Xbox-Treffer für "{query}"', category: 'generic' },
-    ],
   },
+  lastSavedText: '',
   errors: {},
 };
 
@@ -395,7 +431,7 @@ function load(): MockState {
     }
     if (saved.uart) Object.assign(base.uart, saved.uart);
     if (saved.hid) Object.assign(base.hid, saved.hid);
-    if (saved.i2c) Object.assign(base.i2c, saved.i2c);
+    if (saved.xbox) Object.assign(base.xbox, saved.xbox);
   } catch {
     // Corrupt entry — fall back to defaults.
   }

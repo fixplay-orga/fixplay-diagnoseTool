@@ -93,42 +93,80 @@ export interface UartPollResult {
   dropped_lines: number;
 }
 
-// ───────────────────────── I2C / Pico (USB CDC) ─────────────────────────
+// ───────────────────── Xbox POST monitor (PicoDurangoPOST) ─────────────────────
 
-export interface I2cPortInfo {
+/** Console model used to resolve codes against the Xbox POST database. */
+export type XboxConsole = 'XOP' | 'XOS' | 'XOX' | 'XSS' | 'XSX';
+
+/** A serial port offered for PicoDurangoPOST connection. */
+export interface XboxPortInfo {
   name: string;
   is_pico: boolean;
-  is_bridge: boolean;
   description: string;
 }
 
-export interface I2cErrlogEntry {
-  code: string;
-  timestamp: number | null;
-  source: string | null;
-  description: string | null;
+/** Firmware identity plus active display configuration. */
+export interface XboxInfo {
+  version: string;
+  build_date: string;
+  mirror: boolean;
+  portrait: boolean;
+  timestamps: boolean;
+  colors: boolean;
 }
 
-export interface I2cInfo {
-  firmware: string;
-  bus: string;
-  scl: number;
-  sda: number;
-  voltage?: string | null;
+/** One decoded POST code, as drained by `xbox_poll`. */
+export interface XboxEntry {
+  /** Wall-clock receipt time in milliseconds since the Unix epoch. */
+  received_at_ms: number;
+  /** Delta since the previous code, when the firmware reported one. */
+  delta_ms: number | null;
+  /** Firmware component token (`SMC`, `SP`, `CPU`, `OS`). */
+  flavor: string;
+  /** Numeric POST code (stays a JS number — 64-bit codes fit in 2^53). */
+  code: number;
+  severity: 'info' | 'warning' | 'error';
+  /** Resolved symbolic name; empty for unknown codes. */
+  name: string;
+  /** Repair hint; empty for unknown codes. */
+  description: string;
+  /** Raw line as received from the firmware. */
+  raw: string;
 }
 
-export interface I2cPollResult {
+/** Everything `xbox_poll` returns in one round-trip. */
+export interface XboxPollResult {
   connected: boolean;
-  db_count: number | null;
+  info: XboxInfo | null;
+  /** Active console code (`XOP`, `XOS`, `XOX`, `XSS`, `XSX`). */
+  console: string;
+  entries: XboxEntry[];
+  /** Lines dropped at the backend buffer cap since the previous poll. */
+  dropped: number;
 }
 
-/** I2C action-log entries use the shared raw-line style. */
-export type I2cLogEntry = RawLogEntry;
+/** Current database metadata (`xbox_get_db_info` / `xbox_update_db`). */
+export interface XboxDbInfo {
+  count: number;
+  updated: string | null;
+  source: string;
+}
 
-export interface I2cErrorSearchResult {
+/** `xbox://db-status` event payload (setup and DB updates). */
+export interface XboxDbStatus {
+  loaded: boolean;
+  count: number | null;
+  source: string;
+  updated: string | null;
+}
+
+/** One database search hit. */
+export interface XboxSearchResult {
   code: string;
+  flavor: string;
+  name: string;
   description: string;
-  category: string;
+  is_error: boolean;
 }
 
 export interface NorValidation {
@@ -208,9 +246,10 @@ export interface AppSettings {
   flashrom_path: string | null;
   archive_dir: string | null;
   baud_rate: number;
-  i2c_baud_rate: number;
   auto_reconnect: boolean;
   tablet_mode: boolean;
+  /** Console model used to resolve Xbox POST codes against the error DB. */
+  xbox_console_model: XboxConsole;
 }
 
 /** How the running app was installed — decides self-update vs. package manager. */
