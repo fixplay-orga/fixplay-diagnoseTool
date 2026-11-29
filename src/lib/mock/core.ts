@@ -668,7 +668,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknow
   xbox_search_db: (args) => {
     const query = String(args?.query ?? '');
     // Canned hits mirroring the bundled POST DB; descriptions echo the query
-    // (same convention as uart_search_error_db / i2c_search_xbox_db).
+    // (same convention as uart_search_error_db / xbox_search_db).
     const canned: XboxSearchResult[] = [
       {
         code: '0xE001',

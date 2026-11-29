@@ -7,7 +7,7 @@ import { createLogStore } from './log';
 import { createConnectionStore } from './connection';
 
 // Controller connection state backed by the shared createConnectionStore,
-// matching the UART/I2C pattern.
+// matching the UART pattern.
 const _controllerConnection = createConnectionStore();
 export const controllerConnected = _controllerConnection.connected;
 export const controllerModel = writable<string | null>(null);

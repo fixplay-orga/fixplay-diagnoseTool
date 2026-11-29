@@ -1,7 +1,7 @@
 import { writable, get, type Readable, type Writable } from 'svelte/store';
 
 /**
- * Lifecycle of a hardware-device connection (UART, I2C, controller).
+ * Lifecycle of a hardware-device connection (UART, Xbox POST, controller).
  *
  * - `disconnected`  — idle, no device.
  * - `connecting`    — a connect attempt is in flight (not yet used by every

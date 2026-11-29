@@ -32,12 +32,13 @@ Read, validate, and archive NOR flash dumps. Live UART error-code diagnostics. D
 - Auto-reconnect on cable unplug/replug (remembers VID/PID)
 - Loopback test for UART cable verification
 
-### I2C / Pico Bridge
+### Xbox POST Monitor
 
-- Connect to Xbox consoles via Raspberry Pi Pico I2C bridge
-- Read Xbox error logs with parsed descriptions
-- Xbox error-code database (~960 entries) with search
-- I2C bus scan, EEPROM read, device info query
+- Connect to Xbox consoles via a Raspberry Pi Pico running [PicoDurangoPOST](https://github.com/xboxoneresearch/PicoDurangoPOST) **≥ v0.4.0** (USB CDC, 115200 baud)
+- Live SMC / SP / CPU / OS POST codes with delta timing and decoded descriptions
+- Console model selector (Xbox One, One S, One X, Series S, Series X) for correct code resolution
+- Hash-verified error-code database fetched from [errors.xboxresearch.com](https://errors.xboxresearch.com/), updated on every start with a bundled offline snapshot
+- Firmware display options (mirror, portrait, timestamps, colors) and save-log export
 
 ### Controller (DualSense)
 
@@ -173,7 +174,7 @@ fixplay-diagnoseTool/
 │   └── routes/             # SvelteKit routes
 ├── src-tauri/              # Rust backend (Tauri v2)
 │   ├── src/
-│   │   ├── commands/       # Tauri command handlers (flash, hid, uart, i2c, settings)
+│   │   ├── commands/       # Tauri command handlers (flash, hid, uart, xbox, settings)
 │   │   ├── lib.rs          # App setup, invoke handler registration
 │   │   └── state.rs        # Shared application state
 │   ├── binaries/           # Bundled flashrom binary
@@ -182,7 +183,7 @@ fixplay-diagnoseTool/
 ├── crates/                 # Rust workspace crates
 │   ├── fixplay-core/       # Shared types and traits
 │   ├── fixplay-flashrom/   # flashrom subprocess integration
-│   ├── fixplay-i2c/        # I2C bridge protocol
+│   ├── fixplay-xbox-post/  # PicoDurangoPOST transport, POST decoder + Xbox error DB
 │   └── fixplay-uart/       # UART serial + error DB
 ├── static/                 # Static assets (favicons, icons)
 └── scripts/                # Build and release scripts
@@ -238,7 +239,9 @@ This project is open source. Contributions, issues, and feature requests are wel
 
 - [flashrom](https://www.flashrom.org/) — the universal flash programming utility
 - [daidr/dualsense-tester](https://github.com/daidr/dualsense-tester) — reference DualSense HID protocol implementation
-- [Console-Service-Tool](https://github.com/amoamare/Console-Service-Tool) — error-code database source
+- [Console-Service-Tool](https://github.com/amoamare/Console-Service-Tool) — PS5 error-code database source
+- [xboxoneresearch/XboxPostcodeMonitor](https://github.com/xboxoneresearch/XboxPostcodeMonitor) — Xbox POST monitor reference (MIT)
+- [xboxoneresearch/PicoDurangoPOST](https://github.com/xboxoneresearch/PicoDurangoPOST) — Pico firmware (MIT); Xbox POST data from [errors.xboxresearch.com](https://errors.xboxresearch.com/)
 - Built with [Tauri](https://tauri.app/) and [Svelte](https://svelte.dev/)
 
 ## Fixplay repositories
@@ -252,7 +255,7 @@ All Fixplay projects live in the
 | [`fixplay-frontend`](https://github.com/fixplay-orga/fixplay-frontend) | Customer shop and repair platform at fixplay.de (Nuxt 4) |
 | [`fixplay-frontend-admin`](https://github.com/fixplay-orga/fixplay-frontend-admin) | Admin dashboard and Android app |
 | [`fixplay-frontend-partners`](https://github.com/fixplay-orga/fixplay-frontend-partners) | Partner portal at partners.fixplay.de |
-| [`fixplay-diagnoseTool`](https://github.com/fixplay-orga/fixplay-diagnoseTool) | Desktop tool for NOR flash, UART and controller diagnostics |
+| [`fixplay-diagnoseTool`](https://github.com/fixplay-orga/fixplay-diagnoseTool) | Desktop tool for NOR flash, UART, Xbox POST and controller diagnostics |
 | [`ql700-printserver`](https://github.com/fixplay-orga/ql700-printserver) | Label printing server for the Brother QL-700 |
 
 Archived: [`fixplay-frontend-legacy`](https://github.com/fixplay-orga/fixplay-frontend-legacy),

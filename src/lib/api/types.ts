@@ -72,7 +72,7 @@ export interface TextLogEntry extends LogEntry {
 
 /**
  * A log entry that carries the `raw` line text plus an optional `kind` tag.
- * Used by the UART and I2C logs (the "wire output" style).
+ * Used by the UART log (the "wire output" style).
  */
 export interface RawLogEntry extends LogEntry {
   raw: string;

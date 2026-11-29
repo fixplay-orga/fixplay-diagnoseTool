@@ -2,8 +2,8 @@ import { writable } from 'svelte/store';
 import { browser } from '$app/environment';
 
 // User-selectable timestamp format for the various log views (controller,
-// UART, I2C, flash). Kept as a small frontend-only persisted store rather than
-// a full AppSettings field so it doesn't round-trip through the Rust backend.
+// UART, Xbox POST, flash). Kept as a small frontend-only persisted store rather
+// than a full AppSettings field so it doesn't round-trip through the Rust backend.
 
 export type LogTimestampFormat = 'local' | 'iso' | 'seconds';
 

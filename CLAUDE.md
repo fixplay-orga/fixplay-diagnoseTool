@@ -8,7 +8,7 @@ Cross-platform desktop diagnostic tool for console repair (primarily PS5 and Xbo
 
 - **NOR flash** — two-pass read via `flashrom` (CH341A, RT809H, …), dump validation (header/MBR/EMC IPL/USB PDC), NVS parsing (serial, MAC, SKU, board ID), per-serial dump archiving.
 - **UART diagnostics** — PS5 error-code reading via CP2105/FT232R bridges, with auto-reconnect, loopback test, and an offline error-code DB (~1,280 PS5 entries).
-- **Xbox I2C** — same idea over a Raspberry Pi Pico bridge running the external `fixplay-pico-i2c` firmware (NDJSON over USB CDC), with its own Xbox error DB (~960 entries).
+- **Xbox POST** — live power-on self-test codes from a Raspberry Pi Pico running the external PicoDurangoPOST firmware (USB CDC at 115200), decoded against a hash-verified community DB from `errors.xboxresearch.com`; console-model selector (XOP/XOS/XOX/XSS/XSX).
 - **HID controller panel** — DualSense testing/calibration: visualizer, actuator testers, mic FFT, IMU/touchpad, stick calibration, BT support with CRC32 framing.
 
 Built with **Tauri v2**: SvelteKit 2 / Svelte 5 (runes) + TypeScript + Tailwind v4 frontend, Rust 2021 cargo workspace backend.
@@ -34,20 +34,20 @@ Run from the repo root. The Makefile wraps both languages:
 
 ### Workspace layout
 
-Root `Cargo.toml` is the workspace: `crates/{fixplay-core,fixplay-flashrom,fixplay-uart,fixplay-i2c}` + `src-tauri`. Sub-crates depend **only on `fixplay-core`**, never on each other. Crate versions are intentionally unsynced — the displayed app version comes from `tauri.conf.json`, not `CARGO_PKG_VERSION` (see `commands/app.rs`).
+Root `Cargo.toml` is the workspace: `crates/{fixplay-core,fixplay-flashrom,fixplay-uart,fixplay-xbox-post}` + `src-tauri`. Sub-crates depend **only on `fixplay-core`**, never on each other. Crate versions are intentionally unsynced — the displayed app version comes from `tauri.conf.json`, not `CARGO_PKG_VERSION` (see `commands/app.rs`).
 
-- **`fixplay-core`** — hardware-agnostic traits (`FlashDevice`, `UartDevice` in `traits.rs`; `I2cDevice` is an alias of `UartDevice`), the unified `AppError`, **all serde DTOs shared with the frontend** (`types.rs` — add new IPC types here, not in command modules), PS5 NOR validation/NVS parsing (`nor.rs`), and shared error-DB fetch/cache plumbing with size + HTTP-status guards (`error_db.rs`).
+- **`fixplay-core`** — hardware-agnostic traits (`FlashDevice`, `UartDevice` in `traits.rs`), the unified `AppError`, **all serde DTOs shared with the frontend** (`types.rs` — add new IPC types here, not in command modules), PS5 NOR validation/NVS parsing (`nor.rs`), and the PS5 error-DB fetch/cache plumbing with size + HTTP-status guards (`error_db.rs`; the Xbox POST DB has its own loader in `fixplay-xbox-post`).
 - **`fixplay-flashrom`** — `FlashromDevice` shells out to the `flashrom` binary; parses `%` progress from stderr and JEDEC IDs; 5-minute watchdog on read/write.
 - **`fixplay-uart`** — `UartPort` (PS5 protocol: `cmd:XX\r\n` framing, checksums, 9-field errlog parsing) + PS5 `ErrorDb`.
-- **`fixplay-i2c`** — mirrors fixplay-uart for Xbox: `I2cBridge` is synchronous request/response under one mutex (no reader thread), NDJSON protocol with `#[serde(tag = "cmd")]`.
+- **`fixplay-xbox-post`** — PicoDurangoPOST serial transport (`PostPort`, 115200 baud, firmware handshake gating `≥ v0.4.0`), pure line/version protocol parsing, a SHA-256/`meta.json`-verified CSV error database (`from_dir` / `fetch_and_cache`), and the POST decoder (`SMC`/`SP`/`CPU`/`OS` stages).
 
 ### src-tauri
 
-`main.rs` is a 5-line wrapper; everything is in `lib.rs`. `#[tauri::command]` handlers live in `src-tauri/src/commands/{app,flash,uart,i2c,settings,hid}.rs`, registered in `lib.rs`'s `invoke_handler!`. Shared mutable state is a single `tauri::manage`'d `AppState` (`state.rs`): `Mutex`/`Arc<Mutex<...>>` slots for the UART port + reader thread + reconnect loop, the error DBs, bounded ring buffers with drop counters, the HID command channel, and the I2C bridge. Settings live on disk (`settings.json`, app-data dir), not in state.
+`main.rs` is a 5-line wrapper; everything is in `lib.rs`. `#[tauri::command]` handlers live in `src-tauri/src/commands/{app,flash,uart,xbox,settings,hid}.rs`, registered in `lib.rs`'s `invoke_handler!`. Shared mutable state is a single `tauri::manage`'d `AppState` (`state.rs`): `Mutex`/`Arc<Mutex<...>>` slots for the UART port + reader thread + reconnect loop, the error DBs, the Xbox POST port/reader/DB and its ring buffer, bounded ring buffers with drop counters, and the HID command channel. Settings live on disk (`settings.json`, app-data dir), not in state.
 
 ### Critical architectural rules
 
-1. **Background threads never emit data events** — events from non-main threads aren't reliably delivered to the webview. Reader threads write into `AppState` ring buffers; the frontend drains via polling commands (`uart_poll`, `i2c_poll`, `hid_poll`, `uart://db-status` style events are setup-time only). Flash progress is the exception (`flash://progress|status|result` via `app.emit`).
+1. **Background threads never emit data events** — events from non-main threads aren't reliably delivered to the webview. Reader threads write into `AppState` ring buffers; the frontend drains via polling commands (`uart_poll`, `xbox_poll`, `hid_poll`, `uart://db-status` style events are setup-time only). Flash progress is the exception (`flash://progress|status|result` via `app.emit`).
 2. **Sync hardware, async commands**: all device I/O is blocking; async Tauri commands wrap it in `tokio::task::spawn_blocking`.
 3. **Command boundary is `Result<T, String>`**: sub-crates use typed `thiserror` errors, flattened with `.map_err(|e| e.to_string())` at the command boundary. Never return `AppError` from a command.
 4. **User-facing strings are German** (errors, status messages); code/comments/identifiers are English. Match the existing language.
@@ -61,21 +61,25 @@ Root `Cargo.toml` is the workspace: `crates/{fixplay-core,fixplay-flashrom,fixpl
 
 `src-tauri/binaries/flashrom{,.exe}` are committed 12-byte placeholder stubs (real binaries are gitignored). Runtime resolution (`settings.rs` `resolve_flashrom_path`): user setting → bundled binary → `flashrom` on PATH — a bundled stub is skipped (`is_placeholder_binary`) so it never shadows a working system flashrom. Release CI builds real flashrom v1.4.0 from source for Windows (MSYS2, statically linked — a dynamic build imports libusb-1.0.dll etc. that the installer doesn't ship) and Linux/macOS (same CONFIG_* flags; v1.5.0+ is meson-only); the Arch package ships the distro `flashrom`. A startup self-check emits `flash://binary-status` (incl. a `--version` spawn test) so the UI can warn before the first flash.
 
-### Error-code DB lifecycle (PS5 + Xbox, identical)
+### Error-code DB lifecycle (PS5)
 
-In the `lib.rs` `setup` closure: user cache in app-data → bundled `resources/error_codes.json` / `xbox_error_codes.json` (copied to cache on first success) → background thread fetch (`reqwest` blocking; PS5 DB from `amoamare/Console-Service-Tool`, Xbox DB from this repo's `main` branch; the CSP in `tauri.conf.json` allows only `raw.githubusercontent.com` for this). Each step emits a db-status event with `{loaded, count, source}`. Manual refresh: `uart_update_error_db` / `i2c_update_xbox_db`.
+In the `lib.rs` `setup` closure: user cache in app-data → bundled `resources/error_codes.json` (copied to cache on first success) → background thread fetch (`reqwest` blocking, PS5 DB from `amoamare/Console-Service-Tool`; the CSP in `tauri.conf.json` allows only `raw.githubusercontent.com` for webview-side requests). Each step emits `uart://db-status` with `{loaded, count, source}`. Manual refresh: `uart_update_error_db`.
+
+### Error-code DB lifecycle (Xbox POST)
+
+Different shape: the Xbox POST DB is a hash-verified directory (`meta.json` v2 + `postcodes.csv` / `errormasks.csv` / `oserrors.csv`), not a single JSON blob. In `lib.rs`'s `setup`: user cache in `app-data/xbox-meta` → bundled snapshot in `resources/xbox-meta` (copied to the cache when the cache is unusable) → **always** a background fetch on every start (even after a cache hit) from `https://errors.xboxresearch.com/`. Every file is size-capped and SHA-256-verified against `meta.json` before anything is written (atomic rename), so a failed fetch keeps the loaded DB and never poisons the cache. Each step emits `xbox://db-status` with `{loaded, count, source, updated}`. Manual refresh: `xbox_update_db`. Fetching runs in Rust (`reqwest`), so it is not bound by the webview CSP.
 
 ## Frontend
 
 ### Structure
 
-**Single-page app — no SvelteKit routing.** `src/routes/+page.svelte` is the entire app shell; "pages" are panels toggled by the `View` union (`'home' | 'flash' | 'uart' | 'i2c' | 'archive' | 'controller'`) in `src/lib/stores/app.ts` via `navigate()`. A new screen = a `View` member + panel component + sidebar entry + `SHORTCUT_VIEWS` slot + `+page.svelte` wiring — never a new route. `+layout.ts` sets `prerender = true`, `ssr = false` (adapter-static SPA).
+**Single-page app — no SvelteKit routing.** `src/routes/+page.svelte` is the entire app shell; "pages" are panels toggled by the `View` union (`'home' | 'flash' | 'uart' | 'xbox' | 'archive' | 'controller'`) in `src/lib/stores/app.ts` via `navigate()`. A new screen = a `View` member + panel component + sidebar entry + `SHORTCUT_VIEWS` slot + `+page.svelte` wiring — never a new route. `+layout.ts` sets `prerender = true`, `ssr = false` (adapter-static SPA).
 
 - `src/lib/api/tauri.ts` — the single choke-point of typed `invoke()` wrappers, one per Rust command (HID commands are the exception: invoked directly from `src/lib/controllers/tauri-hid-device.ts`). IPC payload types in `api/types.ts`; the authoritative serde source is `crates/fixplay-core/src/types.rs`.
 - `src/lib/stores/` — shared state. Cross-component state = classic Svelte `writable` stores; component-local state = Svelte 5 runes (`$state`/`$derived`/`$effect`). Reuse the factory stores `createLogStore()` (`log.ts`) and `createConnectionStore()` (`connection.ts`) instead of inventing per-panel logic.
 - `src/lib/controllers/` — DualSense logic (report parsing, gestures, CRC32); `controller-manager.ts` matches DualSense by VID `0x054c` / PID `0x0ce6` (USB) or `0x0df2` (BT).
 - `src/lib/mock/` — browser-mode replacement for `@tauri-apps/api/*`, aliased in via `MOCK=1` builds; guards use the `__MOCK_MODE__` global.
-- Tauri event names use `scheme://topic`: `flash://progress|status|result|binary-status`, `uart://db-status`, `i2c://db-status`. Listeners collect unlisten fns and clean up `onDestroy`.
+- Tauri event names use `scheme://topic`: `flash://progress|status|result|binary-status`, `uart://db-status`, `xbox://db-status`. Listeners collect unlisten fns and clean up `onDestroy`.
 
 ### Styling
 

@@ -12,8 +12,8 @@ const MAX = 4;
 export type RecentView = 'flash' | 'uart' | 'xbox' | 'controller' | 'archive';
 
 // The only panels that may appear in the quick-row. Stored entries are
-// sanitised against this list on read so a value from an older build (e.g. the
-// removed `'i2c'` panel) is dropped instead of rendering a dead nav item.
+// sanitised against this list on read so a value from an older build (e.g. a
+// removed panel) is dropped instead of rendering a dead nav item.
 const ALLOWED: RecentView[] = ['flash', 'uart', 'xbox', 'controller', 'archive'];
 
 function isRecentView(v: unknown): v is RecentView {

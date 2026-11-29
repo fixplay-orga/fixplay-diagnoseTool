@@ -2,8 +2,8 @@
 //!
 //! Targets the PicoDurangoPOST firmware on a Raspberry Pi Pico, which streams
 //! Xbox error codes over USB CDC serial. The crate provides the protocol
-//! primitives, the verified error database and the code decoder; the serial
-//! transport is added by a later module.
+//! primitives, the verified error database, the code decoder and the serial
+//! transport (`port`).
 
 #![warn(missing_docs)]
 

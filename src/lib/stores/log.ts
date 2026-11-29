@@ -5,7 +5,7 @@ import type { LogEntry } from '$lib/api/types';
  * A subsystem log store: a `Writable<T[]>` of entries plus the two pieces of
  * logic that were previously copy-pasted into every store file — a monotonic id
  * generator and a capped, newest-first append. Centralizing these gives every
- * log (UART, I2C, flash, controller) identical append/id semantics.
+ * log (UART, Xbox POST, flash, controller) identical append/id semantics.
  *
  * Components that already call `entries.update((l) => [e, ...l].slice(0, N))`
  * keep working; `push` is the encouraged helper for new code.

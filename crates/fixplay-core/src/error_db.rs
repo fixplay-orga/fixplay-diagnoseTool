@@ -1,16 +1,16 @@
-//! Shared cache + fetch plumbing for the subsystem error-code databases.
+//! Shared cache + fetch plumbing for the PS5 UART error-code database.
 //!
-//! Both the PS5 ([`crate::error::UartError`]) and Xbox ([`crate::error::XboxPostError`])
-//! error-code databases follow the same lifecycle: read a cached JSON file
-//! (rejecting poisoned non-JSON bodies), and on a cache miss fetch a fresh copy
-//! from a remote URL with HTTP-status + size guards, writing it back to the
-//! cache. The only things that differ between the two are the remote URL and
-//! the error enum — so the I/O lives here once, and each per-subsystem crate
-//! maps the `String` reason into its own `DbFetch` error variant.
+//! `fixplay-uart` follows this lifecycle: read a cached JSON file (rejecting
+//! poisoned non-JSON bodies), and on a cache miss fetch a fresh copy from a
+//! remote URL with HTTP-status + size guards, writing it back to the cache. The
+//! crate maps the `String` reason into its own `DbFetch` error variant and keeps
+//! its own `from_json` / `lookup` / `search`, keyed on a parsed `u32` hex code.
 //!
-//! The per-subsystem crates keep their own `from_json` / `lookup` / `search`,
-//! which genuinely differ (the PS5 DB is keyed on a parsed `u32` hex code, the
-//! Xbox DB on a normalized code string).
+//! The Xbox POST database does **not** use this module: it is a hash-verified
+//! multi-file directory (`meta.json` + CSVs) owned by `fixplay-xbox-post`, which
+//! has its own `XboxPostDb::from_dir` / `fetch_and_cache` loader and keys rows on
+//! a `u64` code. It only borrows [`MAX_FETCH_BYTES`](crate::error_db::MAX_FETCH_BYTES)
+//! as a shared cap.
 
 use std::path::Path;
 
