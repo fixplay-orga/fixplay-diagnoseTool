@@ -110,6 +110,43 @@ describe('mock Xbox POST handlers (#127)', () => {
     await invoke('xbox_set_console_model', { model: 'XOP' });
   });
 
+  it('xbox_get_db_info reflects an xbox_update_db', async () => {
+    const before = await invoke<{ source: string; updated: string | null }>('xbox_get_db_info');
+    expect(before.source).toBe('bundled');
+
+    const updated = await invoke<{ source: string; updated: string | null }>('xbox_update_db');
+    expect(updated.source).toBe('fetched');
+
+    const after = await invoke<{ source: string; updated: string | null }>('xbox_get_db_info');
+    expect(after.source).toBe('fetched');
+    expect(after.updated).toBe(updated.updated);
+  });
+
+  it('xbox_search_db honours the console filter and duplicate rows', async () => {
+    // XOP and XOS both define SMC 0xE001 — the real DB has the same duplicate
+    // (code, flavor) pair, so this pins both the filter and the collision.
+    const all = await invoke<{ code: string; flavor: string }[]>('xbox_search_db', {
+      query: '0xE001',
+    });
+    expect(all).toHaveLength(2);
+    const xop = await invoke<unknown[]>('xbox_search_db', {
+      query: '0xE001',
+      console: 'XOP',
+    });
+    expect(xop).toHaveLength(1);
+    const xss = await invoke<unknown[]>('xbox_search_db', {
+      query: '0xE001',
+      console: 'XSS',
+    });
+    expect(xss).toHaveLength(0);
+  });
+
+  it('xbox_send_firmware_option rejects when no port is open', async () => {
+    await expect(
+      invoke('xbox_send_firmware_option', { option: 'mirror' })
+    ).rejects.toBeDefined();
+  });
+
   it('save_text_file remembers the content in mockState.lastSavedText', async () => {
     await invoke('save_text_file', { path: '/mock/log.txt', content: 'SMC: 0xE001' });
     expect(getMockState().lastSavedText).toBe('SMC: 0xE001');

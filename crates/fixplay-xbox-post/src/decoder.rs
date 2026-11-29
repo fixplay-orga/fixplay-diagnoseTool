@@ -195,7 +195,9 @@ pub(crate) fn search_rows(
         if results.len() == SEARCH_LIMIT {
             return results;
         }
-        if !row_matches(&needle, row.code, &row.name, &row.description) || !console_applies(console, &row.consoles) {
+        if !row_matches(&needle, row.code, row.flavor.as_str(), &row.name, &row.description)
+            || !console_applies(console, &row.consoles)
+        {
             continue;
         }
         results.push(SearchResult {
@@ -211,7 +213,9 @@ pub(crate) fn search_rows(
         if results.len() == SEARCH_LIMIT {
             return results;
         }
-        if !row_matches(&needle, row.code, &row.name, &row.description) || !console_applies(console, &row.consoles) {
+        if !row_matches(&needle, row.code, row.flavor.as_str(), &row.name, &row.description)
+            || !console_applies(console, &row.consoles)
+        {
             continue;
         }
         results.push(SearchResult {
@@ -227,7 +231,9 @@ pub(crate) fn search_rows(
         if results.len() == SEARCH_LIMIT {
             return results;
         }
-        if !row_matches(&needle, row.code, &row.name, &row.description) || !console_applies(console, &row.consoles) {
+        if !row_matches(&needle, row.code, row.flavor.as_str(), &row.name, &row.description)
+            || !console_applies(console, &row.consoles)
+        {
             continue;
         }
         results.push(SearchResult {
@@ -256,14 +262,18 @@ fn console_applies(console: Option<Console>, row_consoles: &[String]) -> bool {
     console.is_none_or(|console| console.matches(row_consoles))
 }
 
-/// Whether `needle` (already lowercased) occurs in the code, name or
-/// description.
-fn row_matches(needle: &str, code: u64, name: &str, description: &str) -> bool {
+/// Whether `needle` (already lowercased) occurs in the code, the name, the
+/// flavor-prefixed display name (`SMC_FATAL_V12`), the flavor token (`SMC`) or
+/// the description.
+fn row_matches(needle: &str, code: u64, flavor: &str, name: &str, description: &str) -> bool {
     let bare = format!("{code:X}").to_lowercase();
     let prefixed = format!("0x{bare}");
+    let display_name = format!("{flavor}_{name}").to_lowercase();
     prefixed.contains(needle)
         || bare.contains(needle)
         || name.to_lowercase().contains(needle)
+        || display_name.contains(needle)
+        || flavor.to_lowercase().contains(needle)
         || description.to_lowercase().contains(needle)
 }
 
@@ -498,6 +508,21 @@ mod tests {
         assert!(db.search("e001", None).iter().any(|x| x.code == "0xE001"));
         assert!(db.search("FATAL_V", None).iter().any(|x| x.code == "0xE001"));
         assert!(db.search("bank", None).iter().any(|x| x.name == "CPU_2BL_BANK1"));
+    }
+
+    #[test]
+    fn search_matches_the_flavor_prefixed_display_name_and_token() {
+        let db = fixture_db();
+        // The UI shows `SMC_FATAL_V12`; searching that exact display name used
+        // to miss because only the unprefixed row name was compared.
+        assert!(db
+            .search("SMC_FATAL_V12", None)
+            .iter()
+            .any(|x| x.code == "0xE001"));
+        // The flavor token alone matches every row of that component.
+        let smc = db.search("smc", None);
+        assert!(smc.iter().any(|x| x.code == "0xE001"));
+        assert!(smc.iter().all(|x| x.flavor == "SMC"));
     }
 
     #[test]

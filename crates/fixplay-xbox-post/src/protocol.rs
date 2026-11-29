@@ -194,15 +194,25 @@ fn parse_delta(suffix: &str) -> Option<Option<f64>> {
     number.parse::<f64>().ok().map(Some)
 }
 
-/// Parses a firmware version line (`FW: v0.4.0 20260830`) into
+/// Parses a firmware version reply (`FW: v0.4.0 20260830`) into
 /// `(version, build_date)`.
+///
+/// The reply is scanned line by line because the firmware REPL echoes the typed
+/// command and appends a prompt, e.g. `"version\r\n\r\nFW: v0.4.0 …\r\n>> "`.
+/// The first line whose trimmed form starts with `FW: ` wins; a bare reply
+/// without the echo and prompt is accepted too.
 pub fn parse_version(line: &str) -> Option<(String, String)> {
     let cleaned = strip_ansi(line);
-    let rest = cleaned.trim().strip_prefix("FW: ")?;
-    let mut parts = rest.split_whitespace();
-    let version = parts.next()?.to_string();
-    let build_date = parts.next()?.to_string();
-    Some((version, build_date))
+    for line in cleaned.lines() {
+        let Some(rest) = line.trim().strip_prefix("FW: ") else {
+            continue;
+        };
+        let mut parts = rest.split_whitespace();
+        let version = parts.next()?.to_string();
+        let build_date = parts.next()?.to_string();
+        return Some((version, build_date));
+    }
+    None
 }
 
 /// Parses the firmware `config` output into [`FirmwareConfig`].
@@ -323,6 +333,26 @@ mod tests {
             ("v0.4.0".into(), "20260830".into())
         );
         assert!(parse_version(">> ").is_none());
+    }
+
+    #[test]
+    fn parse_version_skips_the_repl_echo_and_prompt() {
+        // What the Pico actually sends after `version`: the typed characters are
+        // echoed, then the FW line, then the prompt.
+        let reply = "version\r\n\r\nFW: v0.4.0 20260830\r\n>> ";
+        assert_eq!(
+            parse_version(reply).unwrap(),
+            ("v0.4.0".into(), "20260830".into())
+        );
+    }
+
+    #[test]
+    fn parse_version_strips_ansi_colour_codes() {
+        let reply = "\u{1b}[32mFW: v0.4.0 20260830\u{1b}[0m\r\n>> ";
+        assert_eq!(
+            parse_version(reply).unwrap(),
+            ("v0.4.0".into(), "20260830".into())
+        );
     }
 
     #[test]

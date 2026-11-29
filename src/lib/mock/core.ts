@@ -38,6 +38,54 @@ const XBOX_CONSOLES = ['XOP', 'XOS', 'XOX', 'XSS', 'XSX'] as const;
 const XBOX_FIRMWARE_OPTIONS = ['ts', 'rotate', 'mirror', 'config', 'save'];
 
 /**
+ * Canned POST-DB rows mirroring the bundled snapshot's shape. Each row lists
+ * the consoles it applies to (`ALL` matches every console). Two rows
+ * deliberately share `(code, flavor)` — SMC `0xE001` under XOP and XOS — as
+ * the real DB does, so the panel's result list is never keyed by code+flavor.
+ */
+const MOCK_XBOX_DB: {
+  consoles: string[];
+  code: string;
+  flavor: string;
+  name: string;
+  description: string;
+  is_error: boolean;
+}[] = [
+  {
+    consoles: ['XOP'],
+    code: '0xE001',
+    flavor: 'SMC',
+    name: 'FATAL_V12',
+    description: '12-V-Schiene fehlt oder bricht ein (Mock)',
+    is_error: true,
+  },
+  {
+    consoles: ['XOS'],
+    code: '0xE001',
+    flavor: 'SMC',
+    name: 'FATAL_V12',
+    description: '12-V-Schiene fehlt oder bricht ein (Mock)',
+    is_error: true,
+  },
+  {
+    consoles: ['XSS', 'XSX'],
+    code: '0x10000A113',
+    flavor: 'OS',
+    name: 'OS_ENET_INIT',
+    description: 'Ethernet-Controller initialisiert nicht (Mock)',
+    is_error: true,
+  },
+  {
+    consoles: ['ALL'],
+    code: '0x9001',
+    flavor: 'CPU',
+    name: 'OVERHEAT',
+    description: 'CPU überhitzt — overheat (Mock)',
+    is_error: true,
+  },
+];
+
+/**
  * Build a 64-byte DualSense USB input-report body (report id stripped) from the
  * simulated controller state, mirroring the byte layout the real DS5 emits and
  * the ControllerManager parses: sticks @0-3, L2/R2 @4/5, dpad+face @7,
@@ -632,23 +680,39 @@ const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknow
     }
     settingsStore.xbox_console_model = consoleCodeToModel(model as XboxConsole);
   },
-  xbox_send_firmware_option: (args) => {
+  xbox_send_firmware_option: async (args) => {
     const option = String(args?.option ?? '');
     if (!XBOX_FIRMWARE_OPTIONS.includes(option)) {
       throw `Unbekannte Firmware-Option: ${option}`;
     }
+    // The real command rejects when no port is open.
+    if (!getMockState().xbox.connected) {
+      throw 'Nicht verbunden — zuerst mit dem Pico verbinden';
+    }
+    // Mirror the backend's reader pause: polls report `connected: false` while
+    // the REPL round-trip runs, then true again once the reader restarts.
+    mockState.update((s) => ({ ...s, xbox: { ...s.xbox, connected: false } }));
+    await delay(400);
     const info: XboxInfo = { ...(getMockState().xbox.info ?? defaultXboxInfo()) };
     // Mirror the firmware's display toggles; `config`/`save` only persist.
     if (option === 'ts') info.timestamps = !info.timestamps;
     else if (option === 'rotate') info.portrait = !info.portrait;
     else if (option === 'mirror') info.mirror = !info.mirror;
-    mockState.update((s) => ({ ...s, xbox: { ...s.xbox, info } }));
+    mockState.update((s) => ({ ...s, xbox: { ...s.xbox, connected: true, info } }));
     return info;
   },
   xbox_update_db: async () => {
     await delay(400);
-    const info: XboxDbInfo = { count: 960, updated: '2026-11-20', source: 'fetched' };
-    mockState.update((s) => ({ ...s, xbox: { ...s.xbox, db_count: info.count } }));
+    const info: XboxDbInfo = { count: 960, updated: '2026-11-29', source: 'fetched' };
+    mockState.update((s) => ({
+      ...s,
+      xbox: {
+        ...s.xbox,
+        db_count: info.count,
+        db_source: info.source,
+        db_updated: info.updated,
+      },
+    }));
     emitLocal('xbox://db-status', {
       loaded: true,
       count: info.count,
@@ -661,34 +725,35 @@ const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknow
     const s = getMockState();
     return <XboxDbInfo>{
       count: s.xbox.db_count,
-      updated: '2026-11-20',
-      source: 'bundled',
+      updated: s.xbox.db_updated,
+      source: s.xbox.db_source,
     };
   },
   xbox_search_db: (args) => {
-    const query = String(args?.query ?? '');
-    // Canned hits mirroring the bundled POST DB; descriptions echo the query
-    // (same convention as uart_search_error_db / xbox_search_db).
-    const canned: XboxSearchResult[] = [
-      {
-        code: '0xE001',
-        flavor: 'SMC',
-        name: 'FATAL_V12',
-        description: '12-V-Schiene fehlt oder bricht ein (Mock)',
-        is_error: true,
-      },
-      {
-        code: '0x10000A113',
-        flavor: 'OS',
-        name: 'OS_ENET_INIT',
-        description: 'Ethernet-Controller initialisiert nicht (Mock)',
-        is_error: true,
-      },
-    ];
-    return canned.map((r) => ({
-      ...r,
-      description: `${r.description} — Treffer für "${query}"`,
-    }));
+    const rawQuery = String(args?.query ?? '');
+    const query = rawQuery.trim().toLowerCase();
+    const console = args?.console === undefined ? null : String(args.console).toUpperCase();
+    if (!query) return <XboxSearchResult[]>[];
+    // Console filter: `ALL` rows apply everywhere, otherwise the row must list
+    // the selected code (parity with `Console::matches` in Rust).
+    const results: XboxSearchResult[] = [];
+    for (const row of MOCK_XBOX_DB) {
+      if (console && !(row.consoles.includes('ALL') || row.consoles.includes(console))) {
+        continue;
+      }
+      const name = `${row.flavor}_${row.name}`;
+      const haystack = `${row.code} ${row.code.slice(2)} ${name} ${row.name} ${row.flavor} ${row.description}`.toLowerCase();
+      if (!haystack.includes(query)) continue;
+      results.push({
+        code: row.code,
+        flavor: row.flavor,
+        name,
+        // Descriptions echo the query (same convention as uart_search_error_db).
+        description: `${row.description} — Treffer für "${rawQuery}"`,
+        is_error: row.is_error,
+      });
+    }
+    return results;
   },
 };
 

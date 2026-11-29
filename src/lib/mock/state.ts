@@ -108,6 +108,10 @@ export interface MockXboxState {
   entries: XboxEntry[];
   /** Xbox POST error-DB entry count. */
   db_count: number;
+  /** Database provenance reported by `xbox_get_db_info` (`bundled`/`fetched`). */
+  db_source: string;
+  /** Upstream `updated` timestamp reported by `xbox_get_db_info`. */
+  db_updated: string | null;
 }
 
 export interface MockState {
@@ -407,6 +411,8 @@ export const DEFAULT_MOCK_STATE: MockState = {
     info: null,
     entries: [],
     db_count: 960,
+    db_source: 'bundled',
+    db_updated: '2026-11-20',
   },
   lastSavedText: '',
   errors: {},

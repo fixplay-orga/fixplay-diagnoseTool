@@ -171,7 +171,7 @@ fn now_ms() -> u64 {
 /// Exits when the stop flag is set or on a hard transport error. It never
 /// emits events — `xbox_poll` drains the buffer and decodes there.
 fn reader_loop(
-    mut port: Box<dyn serialport::SerialPort>,
+    mut port: Box<dyn Read + Send>,
     stop: Arc<AtomicBool>,
     lines: Arc<Mutex<VecDeque<(String, u64)>>>,
     dropped: Arc<AtomicU64>,
@@ -271,6 +271,10 @@ pub async fn xbox_connect(port: String, app: AppHandle) -> Result<XboxInfoPayloa
     tokio::task::spawn_blocking(move || -> Result<XboxInfoPayload, String> {
         let state = app.state::<AppState>();
 
+        // Clear stale firmware chips before anything can fail: a failed
+        // reconnect must not leave the previous device's identity on screen.
+        *state.xbox_info.lock().unwrap() = None;
+
         // Pause the old reader and drop the old handle before reopening.
         stop_reader_state(&state);
         let _ = state.xbox_port.lock().unwrap().take();
@@ -310,6 +314,21 @@ pub async fn xbox_disconnect(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Resolves `xbox_poll`'s `connected` flag from the reader handle.
+///
+/// A stored handle with a live thread means connected. A finished thread is
+/// reaped and returned so the caller can join it and close the port. `None`
+/// means no reader is running — including the brief window while
+/// `xbox_send_firmware_option` has paused it, which is why the panel treats
+/// `connected: false` as transient while an option is in flight.
+fn poll_reader_state(guard: &mut Option<XboxReaderHandle>) -> (bool, Option<XboxReaderHandle>) {
+    match guard.as_ref() {
+        Some(handle) if handle.join.is_finished() => (false, guard.take()),
+        Some(_) => (true, None),
+        None => (false, None),
+    }
+}
+
 /// Drains buffered POST lines and decodes them with the current DB + console.
 #[tauri::command]
 pub fn xbox_poll(state: State<'_, AppState>) -> XboxPollResult {
@@ -317,11 +336,7 @@ pub fn xbox_poll(state: State<'_, AppState>) -> XboxPollResult {
     // and close the stored port so the next connect starts clean.
     let (connected, exited) = {
         let mut guard = state.xbox_reader.lock().unwrap();
-        match guard.as_ref() {
-            Some(handle) if handle.join.is_finished() => (false, guard.take()),
-            Some(_) => (true, None),
-            None => (false, None),
-        }
+        poll_reader_state(&mut guard)
     };
     if let Some(handle) = exited {
         let _ = handle.join.join();
@@ -544,5 +559,72 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].received_at_ms, 111);
         assert_eq!(entries[0].code, 0xE001);
+    }
+
+    #[test]
+    fn poll_reader_state_reports_an_absent_reader_as_disconnected() {
+        // The firmware-option command pauses the reader (drops the handle); a
+        // poll in that window reports disconnected. The frontend must treat it
+        // as transient — that contract is pinned here.
+        let mut guard = None;
+        let (connected, exited) = poll_reader_state(&mut guard);
+        assert!(!connected);
+        assert!(exited.is_none());
+    }
+
+    #[test]
+    fn poll_reader_state_reports_a_live_reader_as_connected() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker_stop = Arc::clone(&stop);
+        let join = std::thread::spawn(move || {
+            while !worker_stop.load(Ordering::Relaxed) {
+                std::thread::yield_now();
+            }
+        });
+        let mut guard = Some(XboxReaderHandle { join, stop: Arc::clone(&stop) });
+
+        let (connected, exited) = poll_reader_state(&mut guard);
+        assert!(connected);
+        assert!(exited.is_none());
+
+        let handle = guard.take().unwrap();
+        handle.stop.store(true, Ordering::Relaxed);
+        handle.join.join().unwrap();
+    }
+
+    #[test]
+    fn poll_reader_state_reaps_a_finished_reader() {
+        let join = std::thread::spawn(|| {});
+        // Wait (bounded) for the empty thread to finish so the test is not
+        // racing the scheduler.
+        for _ in 0..10_000 {
+            if join.is_finished() {
+                break;
+            }
+            std::thread::yield_now();
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut guard = Some(XboxReaderHandle { join, stop });
+
+        let (connected, exited) = poll_reader_state(&mut guard);
+        assert!(!connected);
+        assert!(guard.is_none());
+        let handle = exited.expect("finished reader must be reaped");
+        handle.join.join().unwrap();
+    }
+
+    #[test]
+    fn stop_reader_signals_the_flag_and_joins_the_thread() {
+        // The option command must not touch the port until the reader has
+        // observed the stop flag; `stop_reader` returning proves the join.
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker_stop = Arc::clone(&stop);
+        let join = std::thread::spawn(move || {
+            while !worker_stop.load(Ordering::Relaxed) {
+                std::thread::yield_now();
+            }
+        });
+
+        stop_reader(XboxReaderHandle { join, stop });
     }
 }

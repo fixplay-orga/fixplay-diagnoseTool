@@ -56,7 +56,7 @@
   };
 
   const chipCls =
-    'rounded border border-gray-700 bg-gray-800 px-1.5 py-0.5 font-mono text-xs text-gray-300';
+    'rounded border border-gray-700 bg-gray-800 px-1.5 py-0.5 font-mono text-xs text-gray-300 disabled:opacity-40';
   const smallBtnCls =
     'rounded bg-gray-700 px-2.5 py-1 text-xs text-gray-200 hover:bg-gray-600 disabled:opacity-40';
 
@@ -64,6 +64,11 @@
   let consoleCode = $state<XboxConsole>('XOP');
   let loading = $state(false);
   let connectError = $state<string | null>(null);
+
+  // True while a firmware display-option command is in flight. The backend
+  // pauses the reader for that REPL round-trip, so polls report
+  // `connected: false` mid-command; that is transient, never a disconnect.
+  let firmwareBusy = $state(false);
 
   // View state (Pause freezes rendering; polling may continue).
   let paused = $state(false);
@@ -106,12 +111,14 @@
 
   /**
    * One decoded log line: `HH:mm:ss.SSS  FLAVOR: 0xCODE  [NAME]  description`.
-   * The delta (`+N.N mS`) trails the line when the firmware reported one.
+   * The delta trails the line when the firmware reported one. The firmware
+   * already reports milliseconds (`+4252.064 mS`), so it is rendered verbatim
+   * with three decimals — never divided by 1000.
    */
   function entryLine(e: XboxEntry): string {
     const name = e.name ? `  [${e.name}]` : '';
     const desc = e.description ? `  ${e.description}` : '';
-    const delta = e.delta_ms != null ? `  +${(e.delta_ms / 1000).toFixed(1)} mS` : '';
+    const delta = e.delta_ms != null ? `  +${e.delta_ms.toFixed(3)} mS` : '';
     return `${timeOf(e.received_at_ms)}  ${e.flavor}: 0x${hexCode(e.code)}${name}${desc}${delta}`;
   }
 
@@ -124,13 +131,26 @@
   }
 
   async function pollTick(): Promise<void> {
+    // Captured before the request: a poll issued while a firmware option is in
+    // flight sees the reader paused and must not end the session even if the
+    // option command finishes before the response arrives.
+    const issuedDuringOption = firmwareBusy;
     try {
       const r = await xboxPoll();
-      xboxConnected.set(r.connected);
-      if (r.info) xboxInfo.set(r.info);
-      if (r.console) consoleCode = r.console as XboxConsole;
-      xboxDropped.set(r.dropped);
+      // The backend resets the drop counter every poll; accumulate it here so
+      // the banner reflects the whole session instead of flashing for 250 ms.
+      xboxDropped.update((n) => n + r.dropped);
       pushXboxEntries(r.entries);
+      if (r.console) consoleCode = r.console as XboxConsole;
+      if (issuedDuringOption || firmwareBusy) {
+        // Transient reader pause: only refresh data that is actually present.
+        if (r.info) xboxInfo.set(r.info);
+        return;
+      }
+      // Authoritative poll: a null info means the session ended, so clear the
+      // firmware chips along with the connection state.
+      xboxInfo.set(r.info);
+      xboxConnected.set(r.connected);
       if (!r.connected) stopPolling();
     } catch {
       // Transient poll failure — keep the interval so the next tick retries.
@@ -208,11 +228,26 @@
   }
 
   async function toggleFirmware(option: string): Promise<void> {
+    if (firmwareBusy) return;
+    firmwareBusy = true;
+    let succeeded = false;
     try {
       xboxInfo.set(await xboxSendFirmwareOption(option));
+      // The command restarts the reader before returning, so the session is
+      // still connected even though polls during the pause reported otherwise.
+      xboxConnected.set(true);
+      startPolling();
+      succeeded = true;
     } catch (e) {
       connectError = String(e);
+    } finally {
+      firmwareBusy = false;
     }
+    // Authoritative re-sync after the pause: success confirms connected and
+    // keeps polling; a failure left the port closed, which this poll records
+    // and then stops the interval.
+    await pollTick();
+    if (succeeded) startPolling();
   }
 
   async function updateDb(): Promise<void> {
@@ -233,6 +268,7 @@
 
   function clear(): void {
     clearXboxEntries();
+    xboxDropped.set(0);
     if (paused) frozen = [];
   }
 
@@ -366,7 +402,7 @@
 
     <button
       onclick={$xboxConnected ? disconnect : connect}
-      disabled={loading || (!$xboxConnected && !selectedPort)}
+      disabled={loading || firmwareBusy || (!$xboxConnected && !selectedPort)}
       class="rounded px-3 py-1 text-sm font-medium text-white disabled:opacity-40
              {$xboxConnected
         ? 'bg-red-700 hover:bg-red-600'
@@ -398,13 +434,22 @@
         >{$LL.xbox.firmware()}: <span class="text-cyan-400">{$xboxInfo.version}</span></span
       >
       <span class={chipCls}>{$LL.xbox.build()} {$xboxInfo.build_date}</span>
-      <button class={chipCls} onclick={() => toggleFirmware('mirror')}
+      <button
+        class={chipCls}
+        disabled={firmwareBusy}
+        onclick={() => toggleFirmware('mirror')}
         >{$LL.xbox.mirror()}: {$xboxInfo.mirror ? $LL.xbox.on() : $LL.xbox.off()}</button
       >
-      <button class={chipCls} onclick={() => toggleFirmware('rotate')}
+      <button
+        class={chipCls}
+        disabled={firmwareBusy}
+        onclick={() => toggleFirmware('rotate')}
         >{$LL.xbox.rotation()}: {$xboxInfo.portrait ? $LL.xbox.on() : $LL.xbox.off()}</button
       >
-      <button class={chipCls} onclick={() => toggleFirmware('ts')}
+      <button
+        class={chipCls}
+        disabled={firmwareBusy}
+        onclick={() => toggleFirmware('ts')}
         >{$LL.xbox.timestamps()}: {$xboxInfo.timestamps ? $LL.xbox.on() : $LL.xbox.off()}</button
       >
       <span class={chipCls}
@@ -494,7 +539,10 @@
     class="min-h-40 flex-1 overflow-auto rounded bg-gray-950 p-2.5 font-mono text-xs leading-relaxed"
   >
     {#if visibleEntries.length > 0}
-      {#each visibleEntries as e (`${e.received_at_ms}-${e.flavor}-${e.code}`)}
+      <!-- Keyed by row index: a burst can share `received_at_ms` and the DB can
+           hold duplicate (flavor, code) rows, so a composite key is not unique.
+           The list is append-only/filtered, so the index is stable enough. -->
+      {#each visibleEntries as e, i (i)}
         <div class={severityClass(e.severity)}>{entryLine(e)}</div>
       {/each}
     {:else if $xboxEntries.length === 0}
@@ -532,7 +580,10 @@
 
     {#if searchResults.length > 0}
       <div class="max-h-40 overflow-y-auto rounded border border-gray-700 bg-gray-800 text-xs">
-        {#each searchResults as r (`${r.code}-${r.flavor}`)}
+        <!-- Keyed by index: the DB has duplicate (code, flavor) rows for
+             different consoles (e.g. SMC 0xE001 under XOP and XOS), so that
+             pair is not a unique key. -->
+        {#each searchResults as r, i (i)}
           <div
             class="flex items-start gap-2 border-b border-gray-700 px-2 py-1.5 last:border-0"
           >

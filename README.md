@@ -38,7 +38,7 @@ Read, validate, and archive NOR flash dumps. Live UART error-code diagnostics. D
 - Live SMC / SP / CPU / OS POST codes with delta timing and decoded descriptions
 - Console model selector (Xbox One, One S, One X, Series S, Series X) for correct code resolution
 - Hash-verified error-code database fetched from [errors.xboxresearch.com](https://errors.xboxresearch.com/), updated on every start with a bundled offline snapshot
-- Firmware display options (mirror, portrait, timestamps, colors) and save-log export
+- Firmware display options (mirror, portrait, timestamps) and save-log export
 
 ### Controller (DualSense)
 

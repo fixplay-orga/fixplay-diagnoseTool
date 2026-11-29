@@ -13,7 +13,7 @@ use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
 
 use fixplay_core::error::XboxPostError;
-use serialport::{SerialPort, SerialPortInfo, SerialPortType};
+use serialport::{SerialPortInfo, SerialPortType};
 use tracing::warn;
 
 use crate::protocol::{firmware_supported, parse_config, parse_version, FirmwareInfo};
@@ -57,10 +57,48 @@ pub struct PostPortInfo {
     pub description: String,
 }
 
+/// Minimal I/O seam over the serial handle.
+///
+/// The production implementation wraps `serialport::SerialPort`; tests provide
+/// a fake transport so the REPL sequencing (handshake, prompt retry, option
+/// command) can be exercised without hardware.
+trait PortIo: Read + Write + Send {
+    /// Clones the transport for the Tauri-layer reader thread.
+    fn try_clone_reader(&self) -> io::Result<Box<dyn Read + Send>>;
+}
+
+/// Production [`PortIo`] backed by a `serialport` handle.
+struct SerialIo(Box<dyn serialport::SerialPort>);
+
+impl Read for SerialIo {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+
+impl Write for SerialIo {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0.write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+
+impl PortIo for SerialIo {
+    fn try_clone_reader(&self) -> io::Result<Box<dyn Read + Send>> {
+        self.0
+            .try_clone()
+            .map(|cloned| Box::new(cloned) as Box<dyn Read + Send>)
+            .map_err(io::Error::other)
+    }
+}
+
 /// An open PicoDurangoPOST serial connection.
 pub struct PostPort {
-    /// The underlying USB CDC serial handle.
-    port: Box<dyn SerialPort>,
+    /// The underlying USB CDC transport (see [`PortIo`]).
+    io: Box<dyn PortIo>,
     /// Firmware identity captured by [`PostPort::handshake`] and refreshed by
     /// [`PostPort::set_option`]. Needed because the `config` command returns
     /// only the flags, not the version/build date.
@@ -108,7 +146,7 @@ impl PostPort {
             .open()
             .map_err(|e| map_open_error(port, e))?;
         Ok(Self {
-            port: serial,
+            io: Box::new(SerialIo(serial)),
             firmware: None,
         })
     }
@@ -191,7 +229,7 @@ impl PostPort {
             if started.elapsed() >= max {
                 break;
             }
-            match self.port.read(&mut chunk) {
+            match self.io.read(&mut chunk) {
                 // A zero-length read does not count as data; only the silence
                 // window (or the hard cap) ends the loop.
                 Ok(0) => {
@@ -253,16 +291,21 @@ impl PostPort {
     }
 
     /// Clones the underlying handle for a reader thread (see module docs).
-    pub fn try_clone(&self) -> Result<Box<dyn SerialPort>, XboxPostError> {
-        self.port.try_clone().map_err(|e| XboxPostError::Serial(e.into()))
+    ///
+    /// The returned reader is exactly the transport's read half; the Tauri
+    /// layer treats it as a plain `Read` (it never issues REPL commands there).
+    pub fn try_clone(&self) -> Result<Box<dyn Read + Send>, XboxPostError> {
+        self.io
+            .try_clone_reader()
+            .map_err(|e| XboxPostError::Serial(e.into()))
     }
 
     /// Writes raw bytes and flushes the port.
     fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), XboxPostError> {
-        self.port
+        self.io
             .write_all(bytes)
             .map_err(|e| XboxPostError::Serial(e.into()))?;
-        self.port.flush().map_err(|e| XboxPostError::Serial(e.into()))
+        self.io.flush().map_err(|e| XboxPostError::Serial(e.into()))
     }
 }
 
@@ -323,6 +366,176 @@ fn map_open_error(port: &str, err: serialport::Error) -> XboxPostError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::VecDeque;
+    use std::sync::{Arc, Mutex};
+
+    /// Scripted fake transport: each `read` returns the next queued reply chunk;
+    /// once the queue is empty, `read` simulates the serial timeout after a
+    /// short sleep so `read_until_quiet` ends the reply at its quiet window.
+    struct FakeIo {
+        replies: VecDeque<Vec<u8>>,
+        written: Arc<Mutex<Vec<u8>>>,
+        /// Set after a queued chunk is fully returned: the next read simulates
+        /// the firmware's silence gap, so each chunk ends exactly one
+        /// `read_until_quiet` call (a real reply is not glued to the next one).
+        silence_pending: bool,
+    }
+
+    impl Read for FakeIo {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.silence_pending {
+                self.silence_pending = false;
+                std::thread::sleep(Duration::from_millis(110));
+                return Err(io::Error::new(io::ErrorKind::TimedOut, "fake silence"));
+            }
+            if let Some(mut front) = self.replies.pop_front() {
+                let n = front.len().min(buf.len());
+                buf[..n].copy_from_slice(&front[..n]);
+                if n < front.len() {
+                    front.drain(..n);
+                    self.replies.push_front(front);
+                } else {
+                    self.silence_pending = true;
+                }
+                return Ok(n);
+            }
+            std::thread::sleep(Duration::from_millis(110));
+            Err(io::Error::new(io::ErrorKind::TimedOut, "fake silence"))
+        }
+    }
+
+    impl Write for FakeIo {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.written.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl PortIo for FakeIo {
+        fn try_clone_reader(&self) -> io::Result<Box<dyn Read + Send>> {
+            Err(io::Error::new(io::ErrorKind::Unsupported, "fake transport"))
+        }
+    }
+
+    /// Builds a `PostPort` over a scripted fake transport and returns the bytes
+    /// the port writes.
+    fn fake_port(replies: &[&str]) -> (PostPort, Arc<Mutex<Vec<u8>>>) {
+        let written = Arc::new(Mutex::new(Vec::new()));
+        let io = FakeIo {
+            replies: replies.iter().map(|reply| reply.as_bytes().to_vec()).collect(),
+            written: Arc::clone(&written),
+            silence_pending: false,
+        };
+        (
+            PostPort {
+                io: Box::new(io),
+                firmware: None,
+            },
+            written,
+        )
+    }
+
+    fn take_written(written: &Arc<Mutex<Vec<u8>>>) -> String {
+        String::from_utf8_lossy(&written.lock().unwrap()).into_owned()
+    }
+
+    #[test]
+    fn handshake_accepts_echoed_version_and_config_replies() {
+        let (mut port, written) = fake_port(&[
+            ">> ",
+            "version\r\n\r\nFW: v0.4.0 20260830\r\n>> ",
+            "config\r\nDisplay mirrored: ON\r\nDisp rotation portrait: OFF\r\nPrint timestamps: ON\r\nPrint colors: OFF\r\n>> ",
+        ]);
+
+        let info = port.handshake().unwrap();
+        assert_eq!(info.version, "v0.4.0");
+        assert_eq!(info.build_date, "20260830");
+        assert!(info.config.mirror && info.config.timestamps);
+        assert!(!info.config.portrait && !info.config.colors);
+
+        let sent = take_written(&written);
+        assert!(sent.contains("\u{3}\r\n"), "missing Ctrl-C: {sent:?}");
+        assert!(sent.contains("version\r\n"), "{sent:?}");
+        assert!(sent.contains("config\r\n"), "{sent:?}");
+    }
+
+    #[test]
+    fn handshake_rejects_firmware_below_the_minimum() {
+        let (mut port, _) = fake_port(&[">> ", "FW: v0.3.9 20250101\r\n"]);
+        let err = port.handshake().unwrap_err();
+        assert!(
+            matches!(err, XboxPostError::FirmwareTooOld(ref version) if version == "v0.3.9"),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn enter_repl_retries_once_before_the_prompt_arrives() {
+        let (mut port, written) = fake_port(&["booting\r\n", ">> "]);
+        port.enter_repl().unwrap();
+        assert_eq!(take_written(&written).matches('\u{3}').count(), 2);
+    }
+
+    #[test]
+    fn enter_repl_fails_after_two_missing_prompts() {
+        let (mut port, _) = fake_port(&["no prompt\r\n", "still none\r\n"]);
+        let err = port.enter_repl().unwrap_err();
+        assert!(matches!(err, XboxPostError::Protocol(_)), "{err:?}");
+        assert!(err.to_string().contains("REPL-Prompt"), "{err}");
+    }
+
+    #[test]
+    fn set_option_refreshes_the_cached_config() {
+        let (mut port, written) = fake_port(&[
+            ">> ",
+            "FW: v0.4.0 20260830\r\n",
+            "Display mirrored: OFF\r\nDisp rotation portrait: OFF\r\nPrint timestamps: OFF\r\nPrint colors: OFF\r\n",
+            // set_option: prompt after Ctrl-C, option echo, refreshed config.
+            ">> ",
+            "ts\r\n",
+            "Display mirrored: OFF\r\nDisp rotation portrait: OFF\r\nPrint timestamps: ON\r\nPrint colors: OFF\r\n",
+        ]);
+
+        let before = port.handshake().unwrap();
+        assert!(!before.config.timestamps);
+
+        let after = port.set_option("ts").unwrap();
+        assert!(after.config.timestamps);
+        // The version/build date survive: `config` does not repeat them.
+        assert_eq!(after.version, "v0.4.0");
+        assert_eq!(after.build_date, "20260830");
+
+        let sent = take_written(&written);
+        assert!(sent.contains("ts\r\n"), "{sent:?}");
+        // set_option leaves restarting the `post` stream to the caller.
+        assert!(!sent.contains("post\r\n"), "{sent:?}");
+    }
+
+    #[test]
+    fn start_post_writes_the_post_command() {
+        // The option command restarts the stream through `start_post`; this
+        // pins the restart half of that sequence.
+        let (mut port, written) = fake_port(&[]);
+        port.start_post().unwrap();
+        assert_eq!(take_written(&written), "post\r\n");
+    }
+
+    #[test]
+    fn set_option_rejects_unknown_options_and_missing_handshake() {
+        let (mut port, written) = fake_port(&[]);
+
+        let err = port.set_option("colors").unwrap_err();
+        assert!(err.to_string().contains("unbekannte Option"), "{err}");
+
+        let err = port.set_option("ts").unwrap_err();
+        assert!(err.to_string().contains("Handshake"), "{err}");
+
+        assert!(written.lock().unwrap().is_empty());
+    }
 
     #[test]
     fn describe_port_detects_pico_and_cdc_hints() {

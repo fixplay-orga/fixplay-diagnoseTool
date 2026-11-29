@@ -21,10 +21,12 @@ pub trait FlashDevice: Send + Sync {
 }
 
 /// A serial-line device the host can connect to, disconnect from, and poll for
-/// liveness. This abstracts the common surface shared by every USB-CDC
-/// transport the tool talks to. The higher-level framing (a reader thread and a
-/// polled buffer) lives in the Tauri layer (`src-tauri/src/commands/uart.rs` and
-/// `AppState.raw_lines`), not in this trait.
+/// liveness. This abstracts the common surface implemented by the PS5 UART
+/// transport (`fixplay-uart`); the Xbox POST transport has its own REPL-aware
+/// `PostPort` and does not implement this trait. The higher-level framing (a
+/// reader thread and a polled buffer) lives in the Tauri layer
+/// (`src-tauri/src/commands/uart.rs` and `AppState.raw_lines`), not in this
+/// trait.
 pub trait UartDevice: Send + Sync {
     /// Open `port` at `baud_rate` and mark the device connected.
     fn connect(&mut self, port: &str, baud_rate: u32) -> Result<(), AppError>;
