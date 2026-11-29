@@ -160,8 +160,8 @@ pub fn strip_ansi(input: &str) -> String {
 /// Parses a single POST line such as `SMC: 0xe001 (+12.345 mS)`.
 ///
 /// Returns `None` for anything that is not a POST code (firmware echo, REPL
-/// help text, bare codes shorter than four hex digits, …). Short SP codes are
-/// accepted when the line carries the firmware delta suffix.
+/// help text, non-hex payloads, codes longer than 16 hex digits, …). Short
+/// codes are valid: the firmware prints them with `0x%llx`.
 pub fn parse_post_line(line: &str) -> Option<RawCode> {
     let cleaned = strip_ansi(line);
     let (token, rest) = cleaned.trim().split_once(':')?;
@@ -176,11 +176,6 @@ pub fn parse_post_line(line: &str) -> Option<RawCode> {
 
     let code = u64::from_str_radix(&hex[..hex_len], 16).ok()?;
     let delta_ms = parse_delta(&hex[hex_len..])?;
-    // Bare short codes are firmware echo/help noise; a timestamped line is
-    // always a genuine POST code (short SP codes are valid).
-    if hex_len < 4 && delta_ms.is_none() {
-        return None;
-    }
     Some(RawCode { flavor, code, delta_ms })
 }
 
@@ -309,7 +304,16 @@ mod tests {
     fn parse_post_line_rejects_non_post_lines() {
         assert!(parse_post_line("post").is_none());
         assert!(parse_post_line("  help    - Show this help message").is_none());
-        assert!(parse_post_line("SMC: 0x12").is_none()); // < 4 hex digits
+        assert!(parse_post_line("SMC: 0xZZ").is_none()); // non-hex
+        assert!(parse_post_line("SM: 0xe001").is_none()); // bad flavour
+        assert!(parse_post_line("SMC: e001").is_none()); // missing 0x
+        assert!(parse_post_line("SMC: 0x1234567890abcdef0").is_none()); // > 16 digits
+    }
+
+    #[test]
+    fn parse_post_line_accepts_short_codes() {
+        // The firmware prints codes with `0x%llx`, so short codes are real.
+        assert!(parse_post_line("SMC: 0x12").is_some());
     }
 
     #[test]
