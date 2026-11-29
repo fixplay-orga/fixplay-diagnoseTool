@@ -52,7 +52,7 @@
 | Stream | `post\r\n` | one line per POST code, forever |
 | Leave stream | `\x03` | prompt `>> ` |
 
-POST line format (lowercase hex, 4–16 digits, optional delta):
+POST line format (lowercase hex, 1–16 digits after `0x`, optional delta):
 
 ```
 SMC: 0xe001

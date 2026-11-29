@@ -94,7 +94,11 @@ assert_eq!(parse_post_line("SP : 0x75 (+4252.064 mS)").unwrap(), RawCode { flavo
 assert_eq!(parse_post_line("OS: 0x10000a113").unwrap().code, 0x10000A113);
 assert!(parse_post_line("post").is_none());
 assert!(parse_post_line("  help    - Show this help message").is_none());
-assert!(parse_post_line("SMC: 0x12").is_none());          // < 4 hex digits
+assert!(parse_post_line("SMC: 0x12").is_some());          // short codes are real (firmware prints 0x%llx)
+assert!(parse_post_line("SMC: 0xZZ").is_none());           // non-hex
+assert!(parse_post_line("SM: 0xe001").is_none());          // bad flavour
+assert!(parse_post_line("SMC: e001").is_none());           // missing 0x
+assert!(parse_post_line("SMC: 0x1234567890abcdef0").is_none()); // > 16 digits
 assert_eq!(parse_version("FW: v0.4.0 20260830\r\n").unwrap(), ("v0.4.0".into(), "20260830".into()));
 assert!(parse_version(">> ").is_none());
 let cfg = parse_config("Display mirrored: ON\nDisp rotation portrait: OFF\nPrint timestamps: OFF\nPrint colors: ON\n").unwrap();
@@ -115,7 +119,7 @@ Expected: FAIL — unresolved items / functions not defined.
 - [ ] **Step 4: Implement the protocol module**
 
 - `strip_ansi`: byte/char state machine skipping `ESC '['` until a byte in `@..=~`.
-- `parse_post_line`: strip ANSI, trim, `split_once(':')`; flavour via `Flavor::from_token`; remainder must start with `0x`/`0X`; hex run of 4–16 chars → `u64::from_str_radix`; optional ` (+<float> mS)` suffix parsed with `f64`.
+- `parse_post_line`: strip ANSI, trim, `split_once(':')`; flavour via `Flavor::from_token`; remainder must start with `0x`/`0X`; hex run of 1–16 chars → `u64::from_str_radix`; optional ` (+<float> mS)` suffix parsed with `f64`.
 - `parse_version`: line starting with `FW: `, `split_whitespace()` → version, build date.
 - `parse_config`: require at least one of the four labels; `contains("ON")` per label (ignoring the `OFF` substring by checking the value after the colon).
 - `parse_semver`: strip leading `v`/`V`; take leading `[0-9.]`; split on `.`; major+minor required, patch optional/default 0; suffixes ignored.
