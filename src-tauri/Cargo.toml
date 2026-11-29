@@ -14,7 +14,6 @@ tauri-build = { version = "2", features = [] }
 fixplay-core      = { path = "../crates/fixplay-core" }
 fixplay-flashrom  = { path = "../crates/fixplay-flashrom" }
 fixplay-uart      = { path = "../crates/fixplay-uart" }
-fixplay-i2c       = { path = "../crates/fixplay-i2c" }
 fixplay-xbox-post = { path = "../crates/fixplay-xbox-post" }
 tauri         = { version = "2", features = [] }
 open               = "5"

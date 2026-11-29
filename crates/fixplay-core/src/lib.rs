@@ -3,9 +3,9 @@
 //! hardware-agnostic device traits, NOR dump parsing/validation, and the
 //! error types used across every backend crate.
 //!
-//! The hardware crates (`fixplay-flashrom`, `fixplay-uart`, `fixplay-i2c`)
-//! implement the traits defined here against concrete transports, and the
-//! Tauri binary wires those implementations to the frontend.
+//! The hardware crates (`fixplay-flashrom`, `fixplay-uart`) implement the
+//! traits defined here against concrete transports, and the Tauri binary wires
+//! those implementations to the frontend.
 
 /// Error enums for each subsystem plus the unified [`error::AppError`].
 pub mod error;
@@ -19,4 +19,4 @@ pub mod traits;
 pub mod types;
 
 /// Re-export of the unified error and the per-subsystem errors.
-pub use error::{AppError, FlashError, I2cError, UartError, XboxPostError};
+pub use error::{AppError, FlashError, UartError, XboxPostError};

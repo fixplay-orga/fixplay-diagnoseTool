@@ -8,7 +8,7 @@ serde     = { workspace = true }
 thiserror = { workspace = true }
 tracing   = { workspace = true }
 # reqwest is shared by the error-code DB cache/fetch plumbing in `error_db`;
-# the per-subsystem crates (uart, i2c) reuse it for their own blocking fetches.
+# the per-subsystem crates (uart, xbox-post) reuse it for their own blocking fetches.
 reqwest   = { version = "0.13", features = ["blocking"] }
 
 [dev-dependencies]

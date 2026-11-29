@@ -1,6 +1,6 @@
 //! Shared cache + fetch plumbing for the subsystem error-code databases.
 //!
-//! Both the PS5 ([`crate::error::UartError`]) and Xbox ([`crate::error::I2cError`])
+//! Both the PS5 ([`crate::error::UartError`]) and Xbox ([`crate::error::XboxPostError`])
 //! error-code databases follow the same lifecycle: read a cached JSON file
 //! (rejecting poisoned non-JSON bodies), and on a cache miss fetch a fresh copy
 //! from a remote URL with HTTP-status + size guards, writing it back to the

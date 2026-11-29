@@ -942,18 +942,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fixplay-i2c"
-version = "0.1.0"
-dependencies = [
- "fixplay-core",
- "serde",
- "serde_json",
- "serialport",
- "thiserror 2.0.20",
- "tracing",
-]
-
-[[package]]
 name = "fixplay-tauri"
 version = "0.5.0"
 dependencies = [
@@ -961,7 +949,6 @@ dependencies = [
  "dirs",
  "fixplay-core",
  "fixplay-flashrom",
- "fixplay-i2c",
  "fixplay-uart",
  "fixplay-xbox-post",
  "fs4",

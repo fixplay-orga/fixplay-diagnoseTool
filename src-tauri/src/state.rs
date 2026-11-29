@@ -1,6 +1,5 @@
 use crate::commands::hid::{HidCmd, HidReport};
 use fixplay_core::types::ErrlogEntry;
-use fixplay_i2c::{I2cBridge, XboxErrorDb};
 use fixplay_uart::{ErrorDb, UartPort};
 use fixplay_xbox_post::{Console, FirmwareInfo, PostPort, XboxPostDb};
 use std::collections::VecDeque;
@@ -57,11 +56,6 @@ pub struct AppState {
     pub recent_sent:        Arc<Mutex<VecDeque<String>>>,
     /// HID connection state (reader thread + channel + write statistics).
     pub hid:                Arc<HidShared>,
-    /// I2C-over-USB-CDC bridge (Raspberry Pi Pico running fixplay-pico-i2c).
-    /// Sync request/response — no reader thread, no shared buffers.
-    pub i2c:                Mutex<Option<I2cBridge>>,
-    /// Xbox error-code database (cache → bundled resource → background fetch).
-    pub xbox_error_db:      Arc<Mutex<Option<XboxErrorDb>>>,
     /// Open PicoDurangoPOST serial connection (REPL + post commands).
     pub xbox_port:          Mutex<Option<PostPort>>,
     /// Xbox POST reader thread (paused/joined before REPL commands).
@@ -147,8 +141,6 @@ impl Default for AppState {
             loopback_triggered: Arc::new(AtomicBool::new(false)),
             recent_sent:        Arc::new(Mutex::new(VecDeque::with_capacity(20))),
             hid:                Arc::new(HidShared::default()),
-            i2c:                Mutex::new(None),
-            xbox_error_db:      Arc::new(Mutex::new(None)),
             xbox_port:          Mutex::new(None),
             xbox_reader:        Mutex::new(None),
             xbox_lines:         Arc::new(Mutex::new(VecDeque::with_capacity(256))),
